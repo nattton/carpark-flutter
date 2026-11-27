@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:carpark/config/constants.dart';
-import 'package:carpark/config/injector.dart';
 import 'package:carpark/domain/models/gate_log_model.dart';
 import 'package:carpark/domain/models/member_model.dart';
 import 'package:carpark/domain/models/visitor_model.dart';
@@ -19,7 +18,7 @@ import 'package:carpark/utils/result.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
-import 'package:flutter_it/flutter_it.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logging/logging.dart';
@@ -28,17 +27,16 @@ import 'package:substring_highlight/substring_highlight.dart';
 
 enum EntranceScreenLeftState { initial, visitor }
 
-class EntranceScreen extends WatchingStatefulWidget {
+class EntranceScreen extends ConsumerStatefulWidget {
   const new({super.key});
 
   @override
-  State<EntranceScreen> createState() => _EntranceScreenState();
+  ConsumerState<EntranceScreen> createState() => _EntranceScreenState();
 }
 
-class _EntranceScreenState extends State<EntranceScreen> {
+class _EntranceScreenState extends ConsumerState<EntranceScreen> {
   final _log = Logger('EntranceScreen');
 
-  late final EntranceViewModel _viewModel;
   late FocusNode focusNode;
 
   EntranceScreenLeftState _leftState = EntranceScreenLeftState.initial;
@@ -66,15 +64,15 @@ class _EntranceScreenState extends State<EntranceScreen> {
   @override
   void initState() {
     super.initState();
-    _viewModel = getIt<EntranceViewModel>();
     focusNode = FocusNode();
-    getIt<MemberListViewModel>().getMemberListCommand();
-    getIt<LivePlayerViewmodel>().getCameraCommand.run();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(ref.read(memberListViewModelProvider.notifier).getMemberList());
+      unawaited(ref.read(livePlayerViewmodelProvider.notifier).getCamera());
+    });
   }
 
   @override
   void dispose() {
-    _viewModel.dispose();
     focusNode.dispose();
     _plateNumberController.dispose();
     _idCardController.dispose();
@@ -89,8 +87,8 @@ class _EntranceScreenState extends State<EntranceScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final gateLogIn = watchValue(
-      (LastGateViewmodel viewModel) => viewModel.gateIn,
+    final gateLogIn = ref.watch(
+      lastGateViewmodelProvider.select((state) => state.gateIn),
     );
 
     return gateLogIn.id != 0
@@ -165,7 +163,7 @@ class _EntranceScreenState extends State<EntranceScreen> {
   }
 
   Widget _buildViewer() {
-    final gateLogIn = getIt<LastGateViewmodel>().gateIn.value;
+    final gateLogIn = ref.read(lastGateViewmodelProvider).gateIn;
     return EntranceCard(
       gateLog: gateLogIn,
       onTapSelectGateLog: () => showVisitorFromSelect(gateLogIn),
@@ -428,7 +426,9 @@ class _EntranceScreenState extends State<EntranceScreen> {
   }
 
   Future<void> manualCapture(String door) async {
-    final result = await _viewModel.manualCapture(door);
+    final result = await ref
+        .read(entranceViewModelProvider.notifier)
+        .manualCapture(door);
     if (result is Error<void>) {
       alertError(result.error.toString());
     }
@@ -484,7 +484,9 @@ class _EntranceScreenState extends State<EntranceScreen> {
     await EasyLoading.show();
     _isReadDrivingLicence = false;
     _isReadCard = true;
-    final result = await _viewModel.readSmartCard();
+    final result = await ref
+        .read(entranceViewModelProvider.notifier)
+        .readSmartCard();
     switch (result) {
       case Error<SmartCardReadResult>():
         alertError(result.error.toString());
@@ -524,11 +526,13 @@ class _EntranceScreenState extends State<EntranceScreen> {
       visitorImages: [],
     );
 
-    final result = await _viewModel.saveAndPrintVisitor(
-      visitor: visitor,
-      selectedMember: _selectedMember!,
-      photoFile: _photoFile,
-    );
+    final result = await ref
+        .read(entranceViewModelProvider.notifier)
+        .saveAndPrintVisitor(
+          visitor: visitor,
+          selectedMember: _selectedMember!,
+          photoFile: _photoFile,
+        );
     switch (result) {
       case Ok<VisitorModel>():
         setState(() {
@@ -541,7 +545,9 @@ class _EntranceScreenState extends State<EntranceScreen> {
   }
 
   Widget _buildSearchMember() {
-    final members = getIt<MemberListViewModel>().memberListCommand.value;
+    final members = ref.watch(
+      memberListViewModelProvider.select((state) => state.members),
+    );
     return Autocomplete<MemberModel>(
       initialValue:
           _selectedMember != null && _selectedMember!.status == 'overdue'

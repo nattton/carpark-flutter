@@ -1,15 +1,14 @@
-import 'package:carpark/config/injector.dart';
 import 'package:carpark/ui/features/auth/login/view_models/login_viewmodel.dart';
-import 'package:flutter_it/flutter_it.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-class LoginUsernameField extends WatchingWidget {
+class LoginUsernameField extends ConsumerWidget {
   const new({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final username = watchValue(
-      (LoginViewModel viewModel) => viewModel.usernameChangedCommand,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final username = ref.watch(
+      loginViewModelProvider.select((state) => state.username),
     );
     return TextFormField(
       initialValue: username,
@@ -22,7 +21,7 @@ class LoginUsernameField extends WatchingWidget {
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
       ),
       onChanged: (value) =>
-          getIt<LoginViewModel>().usernameChangedCommand(value),
+          ref.read(loginViewModelProvider.notifier).setUsername(value),
     );
   }
 }

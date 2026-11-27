@@ -1,32 +1,23 @@
 import 'package:carpark/config/constants.dart';
-import 'package:carpark/config/injector.dart';
+import 'package:carpark/domain/models/visitor_model.dart';
 import 'package:carpark/ui/features/visitor/view_models/visitor_detail_viewmodel.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
-import 'package:flutter_it/flutter_it.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-class VisitorDetailScreen extends WatchingWidget {
+class VisitorDetailScreen extends ConsumerWidget {
   const new({required this.visitorId, super.key});
 
   final int visitorId;
 
   @override
-  Widget build(BuildContext context) {
-    pushScope(
-      init: (di) => di.registerSingleton<VisitorDetailViewModel>(
-        getIt<VisitorDetailViewModel>(),
-      ),
-    );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final visitorAsync = ref.watch(visitorDetailViewModelProvider(visitorId));
 
-    callOnce((_) {
-      getIt<VisitorDetailViewModel>().getVisitorCommand.run(visitorId);
-    });
-
-    registerHandler(
-      select: (VisitorDetailViewModel viewModel) =>
-          viewModel.getVisitorCommand.isRunning,
-      handler: (context, isRunning, _) async {
-        if (isRunning) {
+    ref.listen<AsyncValue<VisitorModel>>(
+      visitorDetailViewModelProvider(visitorId),
+      (_, next) async {
+        if (next.isLoading) {
           await EasyLoading.show(status: 'loading...');
         } else {
           await EasyLoading.dismiss();
@@ -34,9 +25,7 @@ class VisitorDetailScreen extends WatchingWidget {
       },
     );
 
-    final visitor = watchValue(
-      (VisitorDetailViewModel viewModel) => viewModel.getVisitorCommand,
-    );
+    final visitor = visitorAsync.value ?? VisitorModel.empty();
 
     return visitor.id > 0
         ? Scaffold(
@@ -49,7 +38,11 @@ class VisitorDetailScreen extends WatchingWidget {
                 child: Column(
                   children: <Widget>[
                     if (visitor.photoUrl() != '')
-                      Image.network(visitor.photoUrl())
+                      Image.network(
+                        visitor.photoUrl(),
+                        errorBuilder: (_, _, _) =>
+                            const Icon(size: 120, Icons.face),
+                      )
                     else
                       const SizedBox(),
                     Text(
@@ -72,15 +65,27 @@ class VisitorDetailScreen extends WatchingWidget {
                     Text('ที่อยู่ : ${visitor.address!}', style: kContentStyle),
                     const SizedBox(height: 10),
                     for (final image in visitor.visitorImages!)
-                      Image.network(image.imageUrl()),
+                      Image.network(
+                        image.imageUrl(),
+                        errorBuilder: (_, _, _) =>
+                            const Icon(size: 120, Icons.broken_image),
+                      ),
                     if (visitor.gateLog?.captureImage != null &&
                         visitor.gateLog!.captureImage!.isNotEmpty)
-                      Image.network(visitor.gateLog!.captureImageUrl())
+                      Image.network(
+                        visitor.gateLog!.captureImageUrl(),
+                        errorBuilder: (_, _, _) =>
+                            const Icon(size: 120, Icons.broken_image),
+                      )
                     else
                       const SizedBox(),
                     if (visitor.gateLogOut?.captureImage != null &&
                         visitor.gateLogOut!.captureImage!.isNotEmpty)
-                      Image.network(visitor.gateLogOut!.captureImageUrl())
+                      Image.network(
+                        visitor.gateLogOut!.captureImageUrl(),
+                        errorBuilder: (_, _, _) =>
+                            const Icon(size: 120, Icons.broken_image),
+                      )
                     else
                       const SizedBox(),
                   ],

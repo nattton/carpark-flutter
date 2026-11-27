@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:carpark/config/constants.dart';
+import 'package:carpark/config/injector.dart';
 import 'package:carpark/data/repositories/card_reader/id_card_service_repository.dart';
 import 'package:carpark/data/repositories/gate_log/gate_log_repository.dart';
 import 'package:carpark/data/repositories/printer/printer_repository.dart';
@@ -12,12 +13,13 @@ import 'package:carpark/ui/features/home/view_models/last_gate_viewmodel.dart';
 import 'package:carpark/ui/features/live_player/view_models/live_player_viewmodel.dart';
 import 'package:carpark/utils/result.dart';
 import 'package:charset_converter/charset_converter.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_esc_pos_utils/flutter_esc_pos_utils.dart';
 import 'package:image/image.dart' as img;
-import 'package:injectable/injectable.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'entrance_viewmodel.g.dart';
 
 class SmartCardReadResult {
   const new({required this.card, this.photoFile});
@@ -26,28 +28,16 @@ class SmartCardReadResult {
   final File? photoFile;
 }
 
-@injectable
-class EntranceViewModel extends ChangeNotifier {
-  new({
-    required VisitorRepository visitorRepository,
-    required GateLogRepository gateLogRepository,
-    required IdCardServiceRepository idCardRepository,
-    required PrinterRepository printerRepository,
-    required LivePlayerViewmodel livePlayerViewModel,
-    required LastGateViewmodel lastGateViewModel,
-  }) : _visitorRepository = visitorRepository,
-       _gateLogRepository = gateLogRepository,
-       _idCardRepository = idCardRepository,
-       _printerRepository = printerRepository,
-       _livePlayerViewModel = livePlayerViewModel,
-       _lastGateViewModel = lastGateViewModel;
+@riverpod
+class EntranceViewModel extends _$EntranceViewModel {
+  VisitorRepository get _visitorRepository => getIt<VisitorRepository>();
+  GateLogRepository get _gateLogRepository => getIt<GateLogRepository>();
+  IdCardServiceRepository get _idCardRepository =>
+      getIt<IdCardServiceRepository>();
+  PrinterRepository get _printerRepository => getIt<PrinterRepository>();
 
-  final VisitorRepository _visitorRepository;
-  final GateLogRepository _gateLogRepository;
-  final IdCardServiceRepository _idCardRepository;
-  final PrinterRepository _printerRepository;
-  final LivePlayerViewmodel _livePlayerViewModel;
-  final LastGateViewmodel _lastGateViewModel;
+  @override
+  void build() {}
 
   Future<Result<void>> manualCapture(String door) {
     return _gateLogRepository.manualCapture(door);
@@ -65,7 +55,8 @@ class EntranceViewModel extends ChangeNotifier {
           card.photoUrl(),
           photoFile.path,
         );
-        final effectivePhotoFile = downloadResult is Ok<void> ? photoFile : null;
+        final effectivePhotoFile =
+            downloadResult is Ok<void> ? photoFile : null;
         return Result.ok(
           SmartCardReadResult(card: card, photoFile: effectivePhotoFile),
         );
@@ -102,13 +93,14 @@ class EntranceViewModel extends ChangeNotifier {
   }
 
   Future<void> _addImageToVisitor(VisitorModel visitor) async {
+    final livePlayer = ref.read(livePlayerViewmodelProvider.notifier);
     final cardImage = await _tempImage('card');
     final inSideImage = await _tempImage('in_side');
     final entranceImage = await _tempImage('entrance');
 
-    final cardScreenshot = await _livePlayerViewModel.cardPlayer.screenshot();
-    final sideScreenshot = await _livePlayerViewModel.sidePlayer.screenshot();
-    final mainScreenshot = await _livePlayerViewModel.mainPlayer.screenshot();
+    final cardScreenshot = await livePlayer.cardPlayer.screenshot();
+    final sideScreenshot = await livePlayer.sidePlayer.screenshot();
+    final mainScreenshot = await livePlayer.mainPlayer.screenshot();
 
     if (cardScreenshot != null) {
       await cardImage.writeAsBytes(cardScreenshot);
@@ -150,7 +142,7 @@ class EntranceViewModel extends ChangeNotifier {
     VisitorModel visitor,
     MemberModel? selectedMember,
   ) async {
-    final gateLogIn = _lastGateViewModel.gateIn.value;
+    final gateLogIn = ref.read(lastGateViewmodelProvider).gateIn;
     var bytes = <int>[];
     final profile = await CapabilityProfile.load();
     final generator = Generator(PaperSize.mm80, profile, spaceBetweenRows: 8);

@@ -1,25 +1,24 @@
+import 'package:carpark/config/injector.dart';
 import 'package:carpark/data/models/login_response/user_model.dart';
 import 'package:carpark/data/repositories/user/user_repository.dart';
 import 'package:carpark/domain/models/response_model.dart';
 import 'package:carpark/domain/models/save_user_model.dart';
 import 'package:carpark/utils/result.dart';
-import 'package:flutter/foundation.dart';
-import 'package:injectable/injectable.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-@injectable
-class UserViewModel extends ChangeNotifier {
-  new({required UserRepository userRepository})
-    : _userRepository = userRepository;
+part 'user_viewmodel.g.dart';
 
-  final UserRepository _userRepository;
+@riverpod
+class UserViewModel extends _$UserViewModel {
+  UserRepository get _userRepository => getIt<UserRepository>();
 
-  List<UserModel> userList = <UserModel>[];
+  @override
+  List<UserModel> build() => const [];
 
   Future<Result<List<UserModel>>> loadUsers() async {
     final result = await _userRepository.getUserList();
     if (result is Ok<List<UserModel>>) {
-      userList = result.value;
-      notifyListeners();
+      state = result.value;
     }
     return result;
   }

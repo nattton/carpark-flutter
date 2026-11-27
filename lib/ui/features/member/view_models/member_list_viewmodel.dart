@@ -1,69 +1,89 @@
+import 'dart:async';
+
+import 'package:carpark/config/injector.dart';
 import 'package:carpark/data/repositories/member/member_repository.dart';
 import 'package:carpark/domain/models/member_model.dart';
 import 'package:carpark/utils/result.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter_it/flutter_it.dart';
-import 'package:injectable/injectable.dart';
 import 'package:logging/logging.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-@singleton
-class MemberListViewModel extends ChangeNotifier {
-  new({required MemberRepository memberRepository})
-    : _memberRepository = memberRepository;
+part 'member_list_viewmodel.g.dart';
 
-  final MemberRepository _memberRepository;
+class MemberListState {
+  const new({
+    this.members = const [],
+    this.filteredMembers = const [],
+    this.filter = '',
+    this.isLoading = false,
+  });
+
+  final List<MemberModel> members;
+  final List<MemberModel> filteredMembers;
+  final String filter;
+  final bool isLoading;
+
+  MemberListState copyWith({
+    List<MemberModel>? members,
+    List<MemberModel>? filteredMembers,
+    String? filter,
+    bool? isLoading,
+  }) {
+    return MemberListState(
+      members: members ?? this.members,
+      filteredMembers: filteredMembers ?? this.filteredMembers,
+      filter: filter ?? this.filter,
+      isLoading: isLoading ?? this.isLoading,
+    );
+  }
+}
+
+@Riverpod(keepAlive: true)
+class MemberListViewModel extends _$MemberListViewModel {
   final _log = Logger('MemberListViewModel');
+  Timer? _debounceTimer;
 
-  final Command<List<MemberModel>, List<MemberModel>> memberListCommand =
-      Command.createSync<List<MemberModel>, List<MemberModel>>(
-        initialValue: [],
-        (newParam) => newParam,
+  MemberRepository get _memberRepository => getIt<MemberRepository>();
+
+  @override
+  MemberListState build() {
+    ref.onDispose(() => _debounceTimer?.cancel());
+    return const MemberListState();
+  }
+
+  Future<void> getMemberList() async {
+    state = state.copyWith(isLoading: true);
+    final result = await _memberRepository.getMemberList();
+    switch (result) {
+      case Ok<List<MemberModel>>():
+        state = state.copyWith(
+          members: result.value,
+          filteredMembers: _applyFilter(result.value, state.filter),
+          isLoading: false,
+        );
+      case Error<List<MemberModel>>():
+        _log.warning('Get member list failed! ${result.error}');
+        state = state.copyWith(isLoading: false);
+    }
+  }
+
+  void setFilter(String filter) {
+    _debounceTimer?.cancel();
+    state = state.copyWith(filter: filter);
+    _debounceTimer = Timer(const Duration(milliseconds: 500), () {
+      state = state.copyWith(
+        filteredMembers: _applyFilter(state.members, state.filter),
       );
+    });
+  }
 
-  final Command<List<MemberModel>, List<MemberModel>>
-  filteredMemberListCommand =
-      Command.createSync<List<MemberModel>, List<MemberModel>>(
-        initialValue: [],
-        (newParam) => newParam,
-      );
-
-  late final Command<void, void> getMemberListCommand =
-      Command.createAsyncNoParamNoResult(() async {
-        final result = await _memberRepository.getMemberList();
-        switch (result) {
-          case Ok<List<MemberModel>>():
-            memberListCommand(result.value);
-            filterUpdatedCommand();
-          case Error<List<MemberModel>>():
-            _log.warning('Get member list failed! ${result.error}');
-            throw result.error;
-        }
-      });
-
-  late final Command<void, void> filterUpdatedCommand =
-      Command.createSyncNoParamNoResult(() {
-        final filter = filterChangedCommand.value;
-        final filtered = filter.isEmpty
-            ? memberListCommand.value
-            : memberListCommand.value.where((member) {
-                return member.name!.contains(filter) ||
-                    member.vehicles != null &&
-                        member.vehicles!.any(
-                          (vehicle) => vehicle.plateNumber!.contains(filter),
-                        );
-              }).toList();
-        filteredMemberListCommand(filtered);
-      });
-
-  late final Command<String, String> filterChangedCommand =
-      Command.createSync<String, String>(initialValue: '', (s) => s)
-        ..debounce(
-          const Duration(milliseconds: 500),
-        ).listen((_, _) => filterUpdatedCommand());
-
-  late final Command<int?, int> goMemberScreenCommand =
-      Command.createSync<int?, int>(
-        initialValue: 0,
-        (newParam) => newParam ?? 0,
-      );
+  List<MemberModel> _applyFilter(List<MemberModel> members, String filter) {
+    if (filter.isEmpty) return members;
+    return members.where((member) {
+      return member.name!.contains(filter) ||
+          member.vehicles != null &&
+              member.vehicles!.any(
+                (vehicle) => vehicle.plateNumber!.contains(filter),
+              );
+    }).toList();
+  }
 }

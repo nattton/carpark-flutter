@@ -1,11 +1,13 @@
 import 'dart:io';
 
+import 'package:carpark/config/injector.dart';
 import 'package:carpark/data/models/registered_user/models.dart';
 import 'package:carpark/data/repositories/registered_user/registered_user_service_repository.dart';
 import 'package:carpark/domain/models/models.dart';
 import 'package:carpark/ui/features/registered_user/view_models/registered_user_list_viewmodel.dart';
 import 'package:carpark/utils/failures.dart';
 import 'package:carpark/utils/result.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class FakeRegisteredUserRepository implements RegisteredUserServiceRepository {
@@ -62,22 +64,26 @@ class FakeRegisteredUserRepository implements RegisteredUserServiceRepository {
 void main() {
   group('RegisteredUserListViewModel', () {
     late FakeRegisteredUserRepository fakeRepository;
-    late RegisteredUserListViewModel viewModel;
+    late ProviderContainer container;
 
-    setUp(() {
+    setUp(() async {
+      await getIt.reset();
       fakeRepository = FakeRegisteredUserRepository();
-      viewModel = RegisteredUserListViewModel(repository: fakeRepository);
+      getIt.registerSingleton<RegisteredUserServiceRepository>(fakeRepository);
+      container = ProviderContainer();
     });
 
-    tearDown(() {
-      viewModel.dispose();
+    tearDown(() async {
+      container.dispose();
+      await getIt.reset();
     });
 
     test('initial state should be list mode and empty', () {
-      expect(viewModel.mode, equals(RegisteredUserListMode.list));
-      expect(viewModel.isLoading, isFalse);
-      expect(viewModel.registeredUsers, isEmpty);
-      expect(viewModel.errorMessage, isNull);
+      final state = container.read(registeredUserListViewModelProvider);
+      expect(state.mode, equals(RegisteredUserListMode.list));
+      expect(state.isLoading, isFalse);
+      expect(state.registeredUsers, isEmpty);
+      expect(state.errorMessage, isNull);
     });
 
     group('getRegisteredUserList', () {
@@ -96,11 +102,14 @@ void main() {
         ];
         fakeRepository.resultToReturn = const Result.ok(mockUsers);
 
-        await viewModel.getRegisteredUserList();
+        await container
+            .read(registeredUserListViewModelProvider.notifier)
+            .getRegisteredUserList();
 
-        expect(viewModel.isLoading, isFalse);
-        expect(viewModel.registeredUsers, equals(mockUsers));
-        expect(viewModel.errorMessage, isNull);
+        final state = container.read(registeredUserListViewModelProvider);
+        expect(state.isLoading, isFalse);
+        expect(state.registeredUsers, equals(mockUsers));
+        expect(state.errorMessage, isNull);
         expect(
           fakeRepository.lastParamPassed,
           equals(const ListRegisteredUserParam(search: '')),
@@ -111,10 +120,13 @@ void main() {
         const errorMessage = 'Failed to fetch registered users';
         fakeRepository.resultToReturn = Result.error(Failure(errorMessage));
 
-        await viewModel.getRegisteredUserList();
+        await container
+            .read(registeredUserListViewModelProvider.notifier)
+            .getRegisteredUserList();
 
-        expect(viewModel.isLoading, isFalse);
-        expect(viewModel.errorMessage, equals(errorMessage));
+        final state = container.read(registeredUserListViewModelProvider);
+        expect(state.isLoading, isFalse);
+        expect(state.errorMessage, equals(errorMessage));
         expect(
           fakeRepository.lastParamPassed,
           equals(const ListRegisteredUserParam(search: '')),
@@ -134,10 +146,13 @@ void main() {
         ];
         fakeRepository.resultToReturn = const Result.ok(mockUsers);
 
-        await viewModel.searchRegisteredUser(searchText);
+        await container
+            .read(registeredUserListViewModelProvider.notifier)
+            .searchRegisteredUser(searchText);
 
-        expect(viewModel.isLoading, isFalse);
-        expect(viewModel.registeredUsers, equals(mockUsers));
+        final state = container.read(registeredUserListViewModelProvider);
+        expect(state.isLoading, isFalse);
+        expect(state.registeredUsers, equals(mockUsers));
         expect(
           fakeRepository.lastParamPassed,
           equals(const ListRegisteredUserParam(search: searchText)),
@@ -149,10 +164,13 @@ void main() {
         const errorMessage = 'Network error';
         fakeRepository.resultToReturn = Result.error(Failure(errorMessage));
 
-        await viewModel.searchRegisteredUser(searchText);
+        await container
+            .read(registeredUserListViewModelProvider.notifier)
+            .searchRegisteredUser(searchText);
 
-        expect(viewModel.isLoading, isFalse);
-        expect(viewModel.errorMessage, equals(errorMessage));
+        final state = container.read(registeredUserListViewModelProvider);
+        expect(state.isLoading, isFalse);
+        expect(state.errorMessage, equals(errorMessage));
         expect(
           fakeRepository.lastParamPassed,
           equals(const ListRegisteredUserParam(search: searchText)),
@@ -162,13 +180,19 @@ void main() {
 
     group('mode transitions', () {
       test('startCreating sets mode to creating', () {
-        viewModel.startCreating();
-        expect(viewModel.mode, equals(RegisteredUserListMode.creating));
+        container
+            .read(registeredUserListViewModelProvider.notifier)
+            .startCreating();
+        final state = container.read(registeredUserListViewModelProvider);
+        expect(state.mode, equals(RegisteredUserListMode.creating));
       });
 
       test('startUpdating sets mode to updating', () {
-        viewModel.startUpdating();
-        expect(viewModel.mode, equals(RegisteredUserListMode.updating));
+        container
+            .read(registeredUserListViewModelProvider.notifier)
+            .startUpdating();
+        final state = container.read(registeredUserListViewModelProvider);
+        expect(state.mode, equals(RegisteredUserListMode.updating));
       });
     });
   });

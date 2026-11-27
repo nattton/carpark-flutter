@@ -1,62 +1,98 @@
+import 'package:carpark/config/injector.dart';
 import 'package:carpark/data/repositories/auth/auth_repository.dart';
 import 'package:carpark/utils/result.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter_it/flutter_it.dart';
-import 'package:injectable/injectable.dart';
 import 'package:logging/logging.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-@singleton
-class LoginViewModel extends ChangeNotifier {
-  new({required AuthRepository authRepository})
-    : _authRepository = authRepository;
+part 'login_viewmodel.g.dart';
 
-  final AuthRepository _authRepository;
+class LoginState {
+  const new({
+    this.username = '',
+    this.password = '',
+    this.obscurePassword = true,
+    this.loginStatus = const AsyncData(false),
+  });
+
+  final String username;
+  final String password;
+  final bool obscurePassword;
+  final AsyncValue<bool> loginStatus;
+
+  LoginState copyWith({
+    String? username,
+    String? password,
+    bool? obscurePassword,
+    AsyncValue<bool>? loginStatus,
+  }) {
+    return LoginState(
+      username: username ?? this.username,
+      password: password ?? this.password,
+      obscurePassword: obscurePassword ?? this.obscurePassword,
+      loginStatus: loginStatus ?? this.loginStatus,
+    );
+  }
+}
+
+@riverpod
+class LoginViewModel extends _$LoginViewModel {
   final _log = Logger('LoginViewModel');
 
-  late final Command<String, String> usernameChangedCommand =
-      Command.createSync<String, String>(initialValue: '', (s) => s);
-  late final Command<String, String> passwordChangedCommand =
-      Command.createSync<String, String>(initialValue: '', (s) => s);
-  late final Command<bool, bool> obscurePasswordChangedCommand =
-      Command.createSync<bool, bool>(initialValue: true, (s) => s);
+  AuthRepository get _authRepository => getIt<AuthRepository>();
 
-  late final Command<void, Result<void>> loginCommand =
-      Command.createAsyncNoParam<Result<void>>(
-        initialValue: const Result.ok(null),
-        () async {
-          final usernameValue = usernameChangedCommand.value;
-          final passwordValue = passwordChangedCommand.value;
-          if (usernameValue.isEmpty || passwordValue.isEmpty) {
-            throw Exception('Username and password are required');
-          }
+  @override
+  LoginState build() => const LoginState();
 
-          if (usernameValue.length < 3 || passwordValue.length < 3) {
-            throw Exception(
-              'Username and password must be at least 3 characters',
-            );
-          }
+  void setUsername(String value) {
+    state = state.copyWith(username: value);
+  }
 
-          final result = await _authRepository.login(
-            username: usernameValue,
-            password: passwordValue,
-          );
-          if (result is Error<void>) {
-            _log.warning('Login failed! ${result.error}');
-            final error = result.error;
-            if (error is DioException) {
-              final data = error.response?.data;
-              if (data is Map) {
-                throw Exception(data['message']);
-              }
-              throw error;
-            }
-            throw result.error;
-          }
-          usernameChangedCommand('');
-          passwordChangedCommand('');
-          obscurePasswordChangedCommand(true);
-          return result;
-        },
+  void setPassword(String value) {
+    state = state.copyWith(password: value);
+  }
+
+  void toggleObscurePassword() {
+    state = state.copyWith(obscurePassword: !state.obscurePassword);
+  }
+
+  Future<void> login() async {
+    final usernameValue = state.username;
+    final passwordValue = state.password;
+
+    state = state.copyWith(loginStatus: const AsyncLoading());
+
+    try {
+      if (usernameValue.isEmpty || passwordValue.isEmpty) {
+        throw Exception('Username and password are required');
+      }
+
+      if (usernameValue.length < 3 || passwordValue.length < 3) {
+        throw Exception(
+          'Username and password must be at least 3 characters',
+        );
+      }
+
+      final result = await _authRepository.login(
+        username: usernameValue,
+        password: passwordValue,
       );
+      if (result is Error<void>) {
+        _log.warning('Login failed! ${result.error}');
+        final error = result.error;
+        if (error is DioException) {
+          final data = error.response?.data;
+          if (data is Map) {
+            throw Exception(data['message']);
+          }
+          throw error;
+        }
+        throw result.error;
+      }
+
+      state = const LoginState(loginStatus: AsyncData(true));
+    } on Object catch (error, stackTrace) {
+      state = state.copyWith(loginStatus: AsyncError(error, stackTrace));
+    }
+  }
 }

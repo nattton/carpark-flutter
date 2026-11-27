@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:carpark/config/injector.dart';
 import 'package:carpark/domain/models/registered_user.dart';
 import 'package:carpark/routing/routes.dart';
 import 'package:carpark/ui/features/gateway/view_models/exit_viewmodel.dart';
@@ -9,34 +8,31 @@ import 'package:carpark/ui/features/home/view_models/last_gate_viewmodel.dart';
 import 'package:carpark/ui/features/live_player/views/live_player_widget.dart';
 import 'package:carpark/utils/result.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_it/flutter_it.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-class ExitScreen extends WatchingStatefulWidget {
+class ExitScreen extends ConsumerStatefulWidget {
   const new({super.key});
 
   @override
-  State<ExitScreen> createState() => _ExitScreenState();
+  ConsumerState<ExitScreen> createState() => _ExitScreenState();
 
   static Widget get page => const ExitScreen();
 }
 
-class _ExitScreenState extends State<ExitScreen> {
-  late final ExitViewModel _viewModel;
+class _ExitScreenState extends ConsumerState<ExitScreen> {
   final _barcodeController = TextEditingController();
   late FocusNode focusNode;
 
   @override
   void initState() {
     super.initState();
-    _viewModel = getIt<ExitViewModel>();
     focusNode = FocusNode();
   }
 
   @override
   void dispose() {
-    _viewModel.dispose();
     _barcodeController.dispose();
     focusNode.dispose();
     super.dispose();
@@ -44,8 +40,8 @@ class _ExitScreenState extends State<ExitScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final gateLogOut = watchValue(
-      (LastGateViewmodel viewModel) => viewModel.gateOut,
+    final gateLogOut = ref.watch(
+      lastGateViewmodelProvider.select((state) => state.gateOut),
     );
     return gateLogOut.id != 0
         ? Padding(
@@ -118,7 +114,9 @@ class _ExitScreenState extends State<ExitScreen> {
       final barcode = _barcodeController.text;
       _barcodeController.clear();
       focusNode.requestFocus();
-      final result = await _viewModel.checkout(barcode);
+      final result = await ref
+          .read(exitViewModelProvider.notifier)
+          .checkout(barcode);
       switch (result) {
         case Ok<ExitCheckoutOutcome>():
           switch (result.value) {

@@ -1,9 +1,9 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:calendar_date_picker2/calendar_date_picker2.dart';
 import 'package:carpark/config/constants.dart';
-import 'package:carpark/config/injector.dart';
 import 'package:carpark/domain/models/gate_log_result.dart';
 import 'package:carpark/routing/routes.dart';
 import 'package:carpark/ui/features/gate_log/view_models/gate_log_viewmodel.dart';
@@ -12,27 +12,45 @@ import 'package:carpark/ui/features/gate_log/views/gate_log_header_card.dart';
 import 'package:excel/excel.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter_it/flutter_it.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
-class GateLogScreen extends WatchingStatefulWidget {
+class GateLogScreen extends ConsumerStatefulWidget {
   const new({super.key});
 
   @override
-  State<GateLogScreen> createState() => _GateLogScreenState();
+  ConsumerState<GateLogScreen> createState() => _GateLogScreenState();
 }
 
-class _GateLogScreenState extends State<GateLogScreen> {
+class _GateLogScreenState extends ConsumerState<GateLogScreen> {
+  final _searchController = TextEditingController();
   List<DateTime?> _dates = [DateTime.now()];
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final now = DateTime.now();
+      _selectDate([DateTime(now.year, now.month, now.day)]);
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
   void _selectDate(List<DateTime?> newSelectedDate) {
-    getIt<GateLogViewmodel>().getGateLogsCommand.run(newSelectedDate);
+    unawaited(
+      ref.read(gateLogViewmodelProvider.notifier).getGateLogs(newSelectedDate),
+    );
   }
 
   void sortBy(String fieldName) {
-    getIt<GateLogViewmodel>().sortByChangedCommand(fieldName);
+    ref.read(gateLogViewmodelProvider.notifier).setSortBy(fieldName);
   }
 
   void alertError(String msg) {
@@ -41,19 +59,12 @@ class _GateLogScreenState extends State<GateLogScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final searchController = createOnce(TextEditingController.new);
-
-    callOnce((_) {
-      final now = DateTime.now();
-      _selectDate([DateTime(now.year, now.month, now.day)]);
-    });
-
-    final isRunning = watchValue(
-      (GateLogViewmodel viewModel) => viewModel.getGateLogsCommand.isRunning,
+    final isRunning = ref.watch(
+      gateLogViewmodelProvider.select((state) => state.isLoading),
     );
 
-    final filteredGateLogs = watchValue(
-      (GateLogViewmodel viewModel) => viewModel.filteredGateLogsCommand,
+    final filteredGateLogs = ref.watch(
+      gateLogViewmodelProvider.select((state) => state.filteredGateLogs),
     );
     return Column(
       children: [
@@ -105,16 +116,16 @@ class _GateLogScreenState extends State<GateLogScreen> {
         Padding(
           padding: const EdgeInsets.all(8),
           child: TextField(
-            controller: searchController,
+            controller: _searchController,
             autocorrect: false,
             onChanged: (value) =>
-                getIt<GateLogViewmodel>().filterChangedCommand.run(value),
+                ref.read(gateLogViewmodelProvider.notifier).setFilter(value),
             decoration: InputDecoration(
               labelText: 'Search',
               suffixIcon: GestureDetector(
                 onTap: () {
-                  searchController.clear();
-                  getIt<GateLogViewmodel>().filterChangedCommand.run('');
+                  _searchController.clear();
+                  ref.read(gateLogViewmodelProvider.notifier).setFilter('');
                 },
                 child: const Icon(Icons.clear),
               ),
@@ -224,7 +235,7 @@ class _GateLogScreenState extends State<GateLogScreen> {
   }
 
   Excel generateExcel() {
-    final gateLogs = getIt<GateLogViewmodel>().filteredGateLogsCommand.value;
+    final gateLogs = ref.read(gateLogViewmodelProvider).filteredGateLogs;
     final excel = Excel.createExcel();
     final sheetObject = excel['Sheet1'];
 
@@ -282,7 +293,7 @@ class _GateLogScreenState extends State<GateLogScreen> {
       fileName = '$fileName-$dateTo';
     }
 
-    final filter = getIt<GateLogViewmodel>().filterChangedCommand.value;
+    final filter = ref.read(gateLogViewmodelProvider).filter;
 
     if (filter.isNotEmpty) {
       fileName = '$fileName-$filter';

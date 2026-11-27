@@ -1,11 +1,13 @@
+import 'package:carpark/config/injector.dart';
 import 'package:carpark/data/models/registered_user/update_registered_user_request.dart';
 import 'package:carpark/data/repositories/registered_user/registered_user_service_repository.dart';
 import 'package:carpark/domain/models/null_time_model.dart';
 import 'package:carpark/domain/models/registered_user.dart';
 import 'package:carpark/domain/models/registered_user_model.dart';
 import 'package:carpark/utils/result.dart';
-import 'package:flutter/foundation.dart';
-import 'package:injectable/injectable.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'registered_user_update_viewmodel.g.dart';
 
 enum RegisteredUserUpdateStatus {
   initial,
@@ -21,67 +23,94 @@ enum RegisteredUserUpdateStatus {
   failure,
 }
 
-@Injectable()
-class RegisteredUserUpdateViewModel extends ChangeNotifier {
-  new({
-    required RegisteredUserServiceRepository repository,
-  }) : _repository = repository;
+class RegisteredUserUpdateState {
+  const new({
+    this.status = RegisteredUserUpdateStatus.initial,
+    this.registeredUser = const RegisteredUser(),
+    this.message = '',
+  });
 
-  final RegisteredUserServiceRepository _repository;
+  final RegisteredUserUpdateStatus status;
+  final RegisteredUser registeredUser;
+  final String message;
 
-  RegisteredUserUpdateStatus status = RegisteredUserUpdateStatus.initial;
-  RegisteredUser registeredUser = const RegisteredUser();
-  String message = '';
+  RegisteredUserUpdateState copyWith({
+    RegisteredUserUpdateStatus? status,
+    RegisteredUser? registeredUser,
+    String? message,
+  }) {
+    return RegisteredUserUpdateState(
+      status: status ?? this.status,
+      registeredUser: registeredUser ?? this.registeredUser,
+      message: message ?? this.message,
+    );
+  }
+}
+
+@riverpod
+class RegisteredUserUpdateViewModel extends _$RegisteredUserUpdateViewModel {
+  RegisteredUserServiceRepository get _repository =>
+      getIt<RegisteredUserServiceRepository>();
+
+  @override
+  RegisteredUserUpdateState build() => const RegisteredUserUpdateState();
 
   Future<Result<RegisteredUserModel>> getRegisteredUser(int id) async {
-    status = RegisteredUserUpdateStatus.loading;
-    notifyListeners();
+    state = state.copyWith(status: RegisteredUserUpdateStatus.loading);
 
     final result = await _repository.getRegisteredUser(id);
     switch (result) {
       case Ok<RegisteredUserModel>():
-        status = RegisteredUserUpdateStatus.loadSuccess;
-        registeredUser = result.value;
+        state = state.copyWith(
+          status: RegisteredUserUpdateStatus.loadSuccess,
+          registeredUser: result.value,
+        );
       case Error<RegisteredUserModel>():
-        status = RegisteredUserUpdateStatus.loadFailure;
-        message = result.error.toString();
+        state = state.copyWith(
+          status: RegisteredUserUpdateStatus.loadFailure,
+          message: result.error.toString(),
+        );
     }
-    notifyListeners();
     return result;
   }
 
   Future<Result<RegisteredUserModel>> updateRegisteredUser(
     UpdateRegisteredUserRequest request,
   ) async {
-    status = RegisteredUserUpdateStatus.updating;
-    notifyListeners();
+    state = state.copyWith(status: RegisteredUserUpdateStatus.updating);
 
     final result = await _repository.updateRegisteredUser(request);
     switch (result) {
       case Ok<RegisteredUserModel>():
-        status = RegisteredUserUpdateStatus.updateSuccess;
-        registeredUser = result.value;
+        state = state.copyWith(
+          status: RegisteredUserUpdateStatus.updateSuccess,
+          registeredUser: result.value,
+        );
       case Error<RegisteredUserModel>():
-        status = RegisteredUserUpdateStatus.updateFailure;
-        message = result.error.toString();
+        state = state.copyWith(
+          status: RegisteredUserUpdateStatus.updateFailure,
+          message: result.error.toString(),
+        );
     }
-    notifyListeners();
     return result;
   }
 
   void selectExpiredDate(List<DateTime?> expiredDates) {
-    status = RegisteredUserUpdateStatus.selectingExpiredDate;
-    notifyListeners();
-    status = RegisteredUserUpdateStatus.selectExpiredDateSuccess;
-    registeredUser = registeredUser.copyWith(
-      expiredDate: NullTimeModel(valid: true, time: expiredDates[0]),
+    state = state.copyWith(
+      status: RegisteredUserUpdateStatus.selectingExpiredDate,
     );
-    notifyListeners();
+    state = state.copyWith(
+      status: RegisteredUserUpdateStatus.selectExpiredDateSuccess,
+      registeredUser: state.registeredUser.copyWith(
+        expiredDate: NullTimeModel(valid: true, time: expiredDates[0]),
+      ),
+    );
   }
 
   void selectType(String type) {
-    status = RegisteredUserUpdateStatus.selectType;
-    registeredUser = registeredUser.copyWith(type: type);
-    notifyListeners();
+    state = state.copyWith(
+      status: RegisteredUserUpdateStatus.selectType,
+      registeredUser: state.registeredUser.copyWith(type: type),
+    );
   }
 }

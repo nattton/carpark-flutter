@@ -1,46 +1,63 @@
+import 'package:carpark/config/injector.dart';
 import 'package:carpark/data/repositories/printer/printer_repository.dart';
 import 'package:carpark/utils/result.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter_it/flutter_it.dart';
-import 'package:injectable/injectable.dart';
 import 'package:logging/logging.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-@injectable
-class PrinterViewModel extends ChangeNotifier {
-  new({required PrinterRepository printerRepository})
-    : _printerRepository = printerRepository {
-    getPrinterCommand = Command.createAsyncNoParam<String?>(
-      initialValue: null,
-      () async {
-        final result = await _printerRepository.printerName;
-        if (result == null) {
-          _log.warning('Get Printer name failed');
-        }
-        return result;
-      },
-    );
+part 'printer_viewmodel.g.dart';
 
-    updatePrinterCommand = Command.createAsync<String, Result<void>>(
-      initialValue: const Result.ok(null),
-      (printerName) async {
-        final result = await _printerRepository.updatePrinter(printerName);
-        if (result is Error<void>) {
-          _log.warning('Update Printer name failed! ${result.error}');
-        }
-        getPrinterCommand.run();
-        return result;
-      },
-    );
+class PrinterState {
+  const new({
+    this.printerName,
+    this.printerList = const [],
+  });
 
-    getPrinterListCommand = Command.createAsyncNoParam(
-      initialValue: const [],
-      _printerRepository.getPrinterList,
+  final String? printerName;
+  final List<String> printerList;
+
+  PrinterState copyWith({
+    String? printerName,
+    bool clearPrinterName = false,
+    List<String>? printerList,
+  }) {
+    return PrinterState(
+      printerName: clearPrinterName ? null : (printerName ?? this.printerName),
+      printerList: printerList ?? this.printerList,
     );
   }
-  final PrinterRepository _printerRepository;
+}
+
+@riverpod
+class PrinterViewModel extends _$PrinterViewModel {
   final _log = Logger('PrinterViewModel');
 
-  late Command<void, String?> getPrinterCommand;
-  late Command<String, Result<void>> updatePrinterCommand;
-  late Command<void, List<String>> getPrinterListCommand;
+  PrinterRepository get _printerRepository => getIt<PrinterRepository>();
+
+  @override
+  PrinterState build() => const PrinterState();
+
+  Future<void> getPrinter() async {
+    final result = await _printerRepository.printerName;
+    if (result == null) {
+      _log.warning('Get Printer name failed');
+    }
+    state = state.copyWith(
+      printerName: result,
+      clearPrinterName: result == null,
+    );
+  }
+
+  Future<Result<void>> updatePrinter(String printerName) async {
+    final result = await _printerRepository.updatePrinter(printerName);
+    if (result is Error<void>) {
+      _log.warning('Update Printer name failed! ${result.error}');
+    }
+    await getPrinter();
+    return result;
+  }
+
+  Future<void> getPrinterList() async {
+    final printers = await _printerRepository.getPrinterList();
+    state = state.copyWith(printerList: printers);
+  }
 }

@@ -2,60 +2,59 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:carpark/config/constants.dart';
-import 'package:carpark/config/injector.dart';
 import 'package:carpark/domain/models/registered_user.dart';
 import 'package:carpark/domain/models/registered_user_log.dart';
 import 'package:carpark/ui/features/registered_user/view_models/registered_user_logs_viewmodel.dart';
 import 'package:carpark/ui/features/registered_user/views/registered_user_logs_list_header_widget.dart';
 import 'package:carpark/ui/features/registered_user/views/registered_user_logs_list_row_widget.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
-class RegisteredUserLogsScreen extends StatefulWidget {
+class RegisteredUserLogsScreen extends ConsumerStatefulWidget {
   const new({required this.userId, super.key});
 
   final int userId;
 
   @override
-  State<RegisteredUserLogsScreen> createState() =>
+  ConsumerState<RegisteredUserLogsScreen> createState() =>
       _RegisteredUserLogsScreenState();
 
   static Widget page({required int userId}) =>
       RegisteredUserLogsScreen(userId: userId);
 }
 
-class _RegisteredUserLogsScreenState extends State<RegisteredUserLogsScreen> {
-  late final RegisteredUserLogsViewModel _viewModel;
-
+class _RegisteredUserLogsScreenState
+    extends ConsumerState<RegisteredUserLogsScreen> {
   @override
   void initState() {
     super.initState();
-    _viewModel = getIt<RegisteredUserLogsViewModel>();
-    unawaited(_viewModel.getRegisteredUserLogs(widget.userId));
-  }
-
-  @override
-  void dispose() {
-    _viewModel.dispose();
-    super.dispose();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(
+        ref
+            .read(registeredUserLogsViewModelProvider.notifier)
+            .getRegisteredUserLogs(widget.userId),
+      );
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    final state = ref.watch(registeredUserLogsViewModelProvider);
+
     return Scaffold(
       appBar: AppBar(title: const Text('Registered User Logs')),
-      body: ListenableBuilder(
-        listenable: _viewModel,
-        builder: (context, _) {
-          if (_viewModel.isLoading ||
-              (_viewModel.user == null && _viewModel.errorMessage == null)) {
+      body: Builder(
+        builder: (context) {
+          if (state.isLoading ||
+              (state.user == null && state.errorMessage == null)) {
             return const Center(child: CircularProgressIndicator());
           }
-          if (_viewModel.errorMessage != null) {
-            return Center(child: Text(_viewModel.errorMessage!));
+          if (state.errorMessage != null) {
+            return Center(child: Text(state.errorMessage!));
           }
-          return _buildLogs(_viewModel.user!, _viewModel.logs);
+          return _buildLogs(state.user!, state.logs);
         },
       ),
     );

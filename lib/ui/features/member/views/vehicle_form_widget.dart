@@ -1,18 +1,16 @@
-import 'package:carpark/config/injector.dart';
 import 'package:carpark/ui/features/member/view_models/member_viewmodel.dart';
-import 'package:flutter_it/flutter_it.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-class VehicleFormWidget extends WatchingWidget {
+class VehicleFormWidget extends ConsumerWidget {
   const new({super.key});
 
-  MemberViewModel get _memberViewModel => getIt<MemberViewModel>();
-
   @override
-  Widget build(BuildContext context) {
-    final vehicle = watchValue(
-      (MemberViewModel viewModel) => viewModel.vehicleEditing,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final vehicle = ref.watch(
+      memberViewModelProvider.select((state) => state.vehicleEditing),
     );
+    final notifier = ref.read(memberViewModelProvider.notifier);
 
     return Column(
       children: [
@@ -28,10 +26,9 @@ class VehicleFormWidget extends WatchingWidget {
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
           ),
           onChanged: (value) {
-            _memberViewModel.vehicleEditing.value = _memberViewModel
-                .vehicleEditing
-                .value
-                ?.copyWith(plateNumber: value);
+            notifier.updateVehicleEditing(
+              (v) => v.copyWith(plateNumber: value),
+            );
           },
         ),
         const SizedBox(height: 8),
@@ -46,10 +43,7 @@ class VehicleFormWidget extends WatchingWidget {
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
           ),
           onChanged: (value) {
-            _memberViewModel.vehicleEditing.value = _memberViewModel
-                .vehicleEditing
-                .value
-                ?.copyWith(resemble: value);
+            notifier.updateVehicleEditing((v) => v.copyWith(resemble: value));
           },
         ),
         const SizedBox(height: 8),
@@ -64,10 +58,9 @@ class VehicleFormWidget extends WatchingWidget {
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
           ),
           onChanged: (value) {
-            _memberViewModel.vehicleEditing.value = _memberViewModel
-                .vehicleEditing
-                .value
-                ?.copyWith(plateProvince: value);
+            notifier.updateVehicleEditing(
+              (v) => v.copyWith(plateProvince: value),
+            );
           },
         ),
         const SizedBox(height: 8),
@@ -82,10 +75,7 @@ class VehicleFormWidget extends WatchingWidget {
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
           ),
           onChanged: (value) {
-            _memberViewModel.vehicleEditing.value = _memberViewModel
-                .vehicleEditing
-                .value
-                ?.copyWith(brand: value);
+            notifier.updateVehicleEditing((v) => v.copyWith(brand: value));
           },
         ),
         const SizedBox(height: 8),
@@ -100,10 +90,7 @@ class VehicleFormWidget extends WatchingWidget {
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
           ),
           onChanged: (value) {
-            _memberViewModel.vehicleEditing.value = _memberViewModel
-                .vehicleEditing
-                .value
-                ?.copyWith(color: value);
+            notifier.updateVehicleEditing((v) => v.copyWith(color: value));
           },
         ),
         const SizedBox(height: 8),
@@ -118,10 +105,7 @@ class VehicleFormWidget extends WatchingWidget {
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
           ),
           onChanged: (value) {
-            _memberViewModel.vehicleEditing.value = _memberViewModel
-                .vehicleEditing
-                .value
-                ?.copyWith(telephone: value);
+            notifier.updateVehicleEditing((v) => v.copyWith(telephone: value));
           },
         ),
       ],

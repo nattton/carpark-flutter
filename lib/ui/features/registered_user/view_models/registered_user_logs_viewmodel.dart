@@ -1,39 +1,67 @@
+import 'package:carpark/config/injector.dart';
 import 'package:carpark/data/repositories/registered_user/registered_user_service_repository.dart';
 import 'package:carpark/domain/models/registered_user.dart';
 import 'package:carpark/domain/models/registered_user_log.dart';
 import 'package:carpark/domain/models/registered_user_logs.dart';
 import 'package:carpark/utils/result.dart';
-import 'package:flutter/foundation.dart';
-import 'package:injectable/injectable.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-@Injectable()
-class RegisteredUserLogsViewModel extends ChangeNotifier {
-  new({
-    required RegisteredUserServiceRepository repository,
-  }) : _repository = repository;
+part 'registered_user_logs_viewmodel.g.dart';
 
-  final RegisteredUserServiceRepository _repository;
+class RegisteredUserLogsState {
+  const new({
+    this.isLoading = false,
+    this.errorMessage,
+    this.user,
+    this.logs = const [],
+  });
 
-  bool isLoading = false;
-  String? errorMessage;
-  RegisteredUser? user;
-  RegisteredUserLogList logs = <RegisteredUserLog>[];
+  final bool isLoading;
+  final String? errorMessage;
+  final RegisteredUser? user;
+  final RegisteredUserLogList logs;
+
+  RegisteredUserLogsState copyWith({
+    bool? isLoading,
+    String? errorMessage,
+    bool clearError = false,
+    RegisteredUser? user,
+    RegisteredUserLogList? logs,
+  }) {
+    return RegisteredUserLogsState(
+      isLoading: isLoading ?? this.isLoading,
+      errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      user: user ?? this.user,
+      logs: logs ?? this.logs,
+    );
+  }
+}
+
+@riverpod
+class RegisteredUserLogsViewModel extends _$RegisteredUserLogsViewModel {
+  RegisteredUserServiceRepository get _repository =>
+      getIt<RegisteredUserServiceRepository>();
+
+  @override
+  RegisteredUserLogsState build() => const RegisteredUserLogsState();
 
   Future<Result<RegisteredUserLogs>> getRegisteredUserLogs(int userId) async {
-    isLoading = true;
-    errorMessage = null;
-    notifyListeners();
+    state = state.copyWith(isLoading: true, clearError: true);
 
     final result = await _repository.getRegisteredUserLogs(userId);
     switch (result) {
       case Ok<RegisteredUserLogs>():
-        user = result.value.user;
-        logs = result.value.logs;
+        state = state.copyWith(
+          user: result.value.user,
+          logs: result.value.logs,
+          isLoading: false,
+        );
       case Error<RegisteredUserLogs>():
-        errorMessage = result.error.toString();
+        state = state.copyWith(
+          errorMessage: result.error.toString(),
+          isLoading: false,
+        );
     }
-    isLoading = false;
-    notifyListeners();
     return result;
   }
 }

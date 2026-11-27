@@ -1,34 +1,43 @@
+import 'dart:async';
 import 'dart:io';
 
-import 'package:carpark/config/injector.dart';
 import 'package:carpark/routing/routes.dart';
 import 'package:carpark/ui/features/member/view_models/member_list_viewmodel.dart';
 import 'package:carpark/ui/features/member/views/member_header_card.dart';
 import 'package:carpark/ui/features/member/views/member_list_view.dart';
 import 'package:excel/excel.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter_it/flutter_it.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
-class MemberListScreen extends WatchingWidget {
+class MemberListScreen extends ConsumerStatefulWidget {
   const new({super.key});
 
   @override
+  ConsumerState<MemberListScreen> createState() => _MemberListScreenState();
+}
+
+class _MemberListScreenState extends ConsumerState<MemberListScreen> {
+  final _filterController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(ref.read(memberListViewModelProvider.notifier).getMemberList());
+    });
+  }
+
+  @override
+  void dispose() {
+    _filterController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    callOnce((_) => getIt<MemberListViewModel>().getMemberListCommand());
-
-    final filterController = createOnce(TextEditingController.new);
-
-    registerHandler(
-      select: (MemberListViewModel viewModel) =>
-          viewModel.goMemberScreenCommand,
-      handler: (context, memberId, _) async {
-        await context.push(Routes.memberWithId(memberId));
-      },
-    );
-
     return Column(
       children: [
         Row(
@@ -37,16 +46,19 @@ class MemberListScreen extends WatchingWidget {
               child: Padding(
                 padding: const EdgeInsets.all(8),
                 child: TextField(
-                  controller: filterController,
+                  controller: _filterController,
                   autocorrect: false,
-                  onChanged: (value) =>
-                      getIt<MemberListViewModel>().filterChangedCommand(value),
+                  onChanged: (value) => ref
+                      .read(memberListViewModelProvider.notifier)
+                      .setFilter(value),
                   decoration: InputDecoration(
                     labelText: 'Search',
                     suffixIcon: GestureDetector(
                       onTap: () {
-                        filterController.clear();
-                        getIt<MemberListViewModel>().filterChangedCommand('');
+                        _filterController.clear();
+                        ref
+                            .read(memberListViewModelProvider.notifier)
+                            .setFilter('');
                       },
                       child: const Icon(Icons.clear),
                     ),
@@ -59,8 +71,7 @@ class MemberListScreen extends WatchingWidget {
               ),
             ),
             IconButton(
-              onPressed:
-                  getIt<MemberListViewModel>().goMemberScreenCommand.call,
+              onPressed: () => context.push(Routes.memberWithId(0)),
               icon: const Icon(Icons.person_add),
               tooltip: 'สร้างสมาชิกใหม่',
             ),
@@ -78,7 +89,7 @@ class MemberListScreen extends WatchingWidget {
   }
 
   Excel generateExcel() {
-    final members = getIt<MemberListViewModel>().memberListCommand.value;
+    final members = ref.read(memberListViewModelProvider).members;
     final excel = Excel.createExcel();
     final sheetObject = excel['Sheet1'];
 

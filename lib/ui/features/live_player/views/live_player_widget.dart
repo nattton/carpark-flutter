@@ -1,13 +1,14 @@
-import 'package:carpark/config/injector.dart';
 import 'package:carpark/ui/features/live_player/view_models/live_player_viewmodel.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
-class LivePlayerWidget extends StatelessWidget {
+class LivePlayerWidget extends ConsumerWidget {
   const new({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final livePlayer = ref.read(livePlayerViewmodelProvider.notifier);
     var width = MediaQuery.of(context).size.width / 2 - 60;
     var height = (MediaQuery.of(context).size.width / 2 - 60) * 9.0 / 16.0;
 
@@ -20,13 +21,13 @@ class LivePlayerWidget extends StatelessWidget {
         SizedBox(
           width: width,
           height: height,
-          child: Video(controller: getIt<LivePlayerViewmodel>().mainController),
+          child: Video(controller: livePlayer.mainController),
         ),
         const SizedBox(height: 4),
         SizedBox(
           width: width,
           height: height,
-          child: Video(controller: getIt<LivePlayerViewmodel>().sideController),
+          child: Video(controller: livePlayer.sideController),
         ),
       ],
     );

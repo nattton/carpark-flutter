@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:carpark/config/injector.dart';
 import 'package:carpark/data/models/registered_user/registered_user_check_out_request.dart';
 import 'package:carpark/data/repositories/registered_user/registered_user_service_repository.dart';
 import 'package:carpark/data/repositories/visitor/visitor_repository.dart';
@@ -11,10 +12,11 @@ import 'package:carpark/ui/features/home/view_models/last_gate_viewmodel.dart';
 import 'package:carpark/ui/features/live_player/view_models/live_player_viewmodel.dart';
 import 'package:carpark/utils/result.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
-import 'package:injectable/injectable.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:uuid/uuid.dart';
+
+part 'exit_viewmodel.g.dart';
 
 sealed class ExitCheckoutOutcome {
   const new();
@@ -30,22 +32,14 @@ final class ExitVisitorCheckout extends ExitCheckoutOutcome {
   final VisitorModel visitor;
 }
 
-@injectable
-class ExitViewModel extends ChangeNotifier {
-  new({
-    required VisitorRepository visitorRepository,
-    required RegisteredUserServiceRepository registeredUserRepository,
-    required LivePlayerViewmodel livePlayerViewModel,
-    required LastGateViewmodel lastGateViewModel,
-  }) : _visitorRepository = visitorRepository,
-       _registeredUserRepository = registeredUserRepository,
-       _livePlayerViewModel = livePlayerViewModel,
-       _lastGateViewModel = lastGateViewModel;
+@riverpod
+class ExitViewModel extends _$ExitViewModel {
+  VisitorRepository get _visitorRepository => getIt<VisitorRepository>();
+  RegisteredUserServiceRepository get _registeredUserRepository =>
+      getIt<RegisteredUserServiceRepository>();
 
-  final VisitorRepository _visitorRepository;
-  final RegisteredUserServiceRepository _registeredUserRepository;
-  final LivePlayerViewmodel _livePlayerViewModel;
-  final LastGateViewmodel _lastGateViewModel;
+  @override
+  void build() {}
 
   Future<Result<ExitCheckoutOutcome>> checkout(String barcode) async {
     if (Uuid.isValidUUID(fromString: barcode)) {
@@ -59,7 +53,7 @@ class ExitViewModel extends ChangeNotifier {
           return Result.error(result.error);
       }
     } else {
-      final gateLogOut = _lastGateViewModel.gateOut.value;
+      final gateLogOut = ref.read(lastGateViewmodelProvider).gateOut;
       final result = await _visitorRepository.checkoutVisitor(
         CheckoutModel(barcode: barcode, gateLogId: gateLogOut.id),
       );
@@ -90,11 +84,12 @@ class ExitViewModel extends ChangeNotifier {
   }
 
   Future<void> _addImageToVisitor(VisitorModel visitor) async {
+    final livePlayer = ref.read(livePlayerViewmodelProvider.notifier);
     final outSideImage = await _tempImage('out_side');
     final exitImage = await _tempImage('exit');
 
-    final sideScreenshot = await _livePlayerViewModel.sidePlayer.screenshot();
-    final mainScreenshot = await _livePlayerViewModel.mainPlayer.screenshot();
+    final sideScreenshot = await livePlayer.sidePlayer.screenshot();
+    final mainScreenshot = await livePlayer.mainPlayer.screenshot();
 
     if (sideScreenshot != null) {
       await outSideImage.writeAsBytes(sideScreenshot);

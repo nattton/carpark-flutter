@@ -1,74 +1,108 @@
+import 'package:carpark/config/injector.dart';
 import 'package:carpark/data/models/registered_user/list_registered_user_param.dart';
 import 'package:carpark/data/repositories/registered_user/registered_user_service_repository.dart';
 import 'package:carpark/domain/models/registered_user.dart';
 import 'package:carpark/utils/result.dart';
-import 'package:flutter/foundation.dart';
-import 'package:injectable/injectable.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'registered_user_list_viewmodel.g.dart';
 
 enum RegisteredUserListMode { list, creating, updating }
 
-@Injectable()
-class RegisteredUserListViewModel extends ChangeNotifier {
-  new({
-    required RegisteredUserServiceRepository repository,
-  }) : _repository = repository;
+class RegisteredUserListState {
+  const new({
+    this.mode = RegisteredUserListMode.list,
+    this.isLoading = false,
+    this.errorMessage,
+    this.registeredUsers = const [],
+  });
 
-  final RegisteredUserServiceRepository _repository;
+  final RegisteredUserListMode mode;
+  final bool isLoading;
+  final String? errorMessage;
+  final List<RegisteredUser> registeredUsers;
 
-  RegisteredUserListMode mode = RegisteredUserListMode.list;
-  bool isLoading = false;
-  String? errorMessage;
-  List<RegisteredUser> registeredUsers = <RegisteredUser>[];
+  RegisteredUserListState copyWith({
+    RegisteredUserListMode? mode,
+    bool? isLoading,
+    String? errorMessage,
+    bool clearError = false,
+    List<RegisteredUser>? registeredUsers,
+  }) {
+    return RegisteredUserListState(
+      mode: mode ?? this.mode,
+      isLoading: isLoading ?? this.isLoading,
+      errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      registeredUsers: registeredUsers ?? this.registeredUsers,
+    );
+  }
+}
+
+@riverpod
+class RegisteredUserListViewModel extends _$RegisteredUserListViewModel {
+  RegisteredUserServiceRepository get _repository =>
+      getIt<RegisteredUserServiceRepository>();
+
+  @override
+  RegisteredUserListState build() => const RegisteredUserListState();
 
   Future<Result<List<RegisteredUser>>> getRegisteredUserList() async {
-    mode = RegisteredUserListMode.list;
-    isLoading = true;
-    errorMessage = null;
-    notifyListeners();
+    state = state.copyWith(
+      mode: RegisteredUserListMode.list,
+      isLoading: true,
+      clearError: true,
+    );
 
     final result = await _repository.getRegisteredUsers(
       const ListRegisteredUserParam(search: ''),
     );
     switch (result) {
       case Ok<List<RegisteredUser>>():
-        registeredUsers = result.value;
+        state = state.copyWith(
+          registeredUsers: result.value,
+          isLoading: false,
+        );
       case Error<List<RegisteredUser>>():
-        errorMessage = result.error.toString();
+        state = state.copyWith(
+          errorMessage: result.error.toString(),
+          isLoading: false,
+        );
     }
-    isLoading = false;
-    notifyListeners();
     return result;
   }
 
   Future<Result<List<RegisteredUser>>> searchRegisteredUser(
     String searchText,
   ) async {
-    mode = RegisteredUserListMode.list;
-    isLoading = true;
-    errorMessage = null;
-    notifyListeners();
+    state = state.copyWith(
+      mode: RegisteredUserListMode.list,
+      isLoading: true,
+      clearError: true,
+    );
 
     final result = await _repository.getRegisteredUsers(
       ListRegisteredUserParam(search: searchText),
     );
     switch (result) {
       case Ok<List<RegisteredUser>>():
-        registeredUsers = result.value;
+        state = state.copyWith(
+          registeredUsers: result.value,
+          isLoading: false,
+        );
       case Error<List<RegisteredUser>>():
-        errorMessage = result.error.toString();
+        state = state.copyWith(
+          errorMessage: result.error.toString(),
+          isLoading: false,
+        );
     }
-    isLoading = false;
-    notifyListeners();
     return result;
   }
 
   void startCreating() {
-    mode = RegisteredUserListMode.creating;
-    notifyListeners();
+    state = state.copyWith(mode: RegisteredUserListMode.creating);
   }
 
   void startUpdating() {
-    mode = RegisteredUserListMode.updating;
-    notifyListeners();
+    state = state.copyWith(mode: RegisteredUserListMode.updating);
   }
 }

@@ -1,74 +1,68 @@
-import 'package:carpark/config/injector.dart';
-import 'package:carpark/data/repositories/registered_user/registered_user_service_repository.dart';
+import 'dart:async';
+
 import 'package:carpark/domain/models/registered_user.dart';
+import 'package:carpark/domain/models/registered_user_model.dart';
 import 'package:carpark/routing/routes.dart';
 import 'package:carpark/ui/features/registered_user_check_in/registered_user_check_in.dart';
-import 'package:flutter_it/flutter_it.dart';
+import 'package:carpark/utils/result.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-class RegisteredUserCheckInWidget extends WatchingWidget {
+class RegisteredUserCheckInWidget extends ConsumerStatefulWidget {
   const new({super.key});
 
   @override
+  ConsumerState<RegisteredUserCheckInWidget> createState() =>
+      _RegisteredUserCheckInWidgetState();
+}
+
+class _RegisteredUserCheckInWidgetState
+    extends ConsumerState<RegisteredUserCheckInWidget> {
+  final _barcodeController = TextEditingController();
+  final _focusNode = FocusNode();
+
+  @override
+  void dispose() {
+    _barcodeController.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final text = _barcodeController.text;
+    _barcodeController.clear();
+    _focusNode.requestFocus();
+
+    final result = await ref
+        .read(registeredUserCheckInViewmodelProvider.notifier)
+        .checkInRegisteredUser(text);
+    if (!mounted) return;
+    switch (result) {
+      case Ok<RegisteredUserModel>():
+        await alertCheckIn(context, result.value);
+      case Error<RegisteredUserModel>():
+        await alertError(context, result.error.toString());
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    pushScope(
-      init: (di) => di.registerSingleton<RegisteredUserCheckInViewmodel>(
-        RegisteredUserCheckInViewmodel(
-          repository: getIt<RegisteredUserServiceRepository>(),
-        ),
-      ),
-    );
-
-    final barcodeController = createOnce(TextEditingController.new);
-    final focusNode = createOnce(FocusNode.new);
-
-    registerHandler(
-      select: (RegisteredUserCheckInViewmodel viewModel) =>
-          viewModel.checkInRegisteredUserCommand.errors,
-      handler: (context, error, _) async {
-        if (error != null) {
-          await alertError(context, error.error.toString());
-        }
-      },
-    );
-
-    registerHandler(
-      select: (RegisteredUserCheckInViewmodel viewModel) =>
-          viewModel.checkInRegisteredUserCommand,
-      handler: (context, registeredUser, _) async {
-        if (registeredUser != null) {
-          await alertCheckIn(context, registeredUser);
-        }
-      },
-    );
-
     return TextField(
-      controller: barcodeController,
+      controller: _barcodeController,
       autofocus: true,
       autocorrect: false,
       keyboardType: TextInputType.text,
       decoration: InputDecoration(
         suffixIcon: GestureDetector(
-          onTap: () {
-            getIt<RegisteredUserCheckInViewmodel>()
-                .checkInRegisteredUserCommand(barcodeController.text);
-            barcodeController.clear();
-            focusNode.requestFocus();
-          },
+          onTap: () => unawaited(_submit()),
           child: const Icon(Icons.barcode_reader),
         ),
         contentPadding: const EdgeInsets.all(8),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(0)),
       ),
-      onSubmitted: (value) {
-        getIt<RegisteredUserCheckInViewmodel>().checkInRegisteredUserCommand(
-          barcodeController.text,
-        );
-        barcodeController.clear();
-        focusNode.requestFocus();
-      },
-      focusNode: focusNode,
+      onSubmitted: (_) => unawaited(_submit()),
+      focusNode: _focusNode,
     );
   }
 

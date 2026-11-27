@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:calendar_date_picker2/calendar_date_picker2.dart';
 import 'package:carpark/config/constants.dart';
-import 'package:carpark/config/injector.dart';
 import 'package:carpark/domain/models/report_traffic_model.dart';
 import 'package:carpark/ui/features/report/view_models/report_viewmodel.dart';
 import 'package:carpark/utils/result.dart';
@@ -10,33 +9,21 @@ import 'package:excel/excel.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_form_builder/flutter_form_builder.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
-class ReportScreen extends StatefulWidget {
+class ReportScreen extends ConsumerStatefulWidget {
   const new({super.key});
 
   @override
-  State<ReportScreen> createState() => _ReportScreenState();
+  ConsumerState<ReportScreen> createState() => _ReportScreenState();
 }
 
-class _ReportScreenState extends State<ReportScreen> {
-  late final ReportViewModel _viewModel;
+class _ReportScreenState extends ConsumerState<ReportScreen> {
   List<DateTime?> _dates = [DateTime.now()];
   String _reportType = 'member_traffic';
-
-  @override
-  void initState() {
-    super.initState();
-    _viewModel = getIt<ReportViewModel>();
-  }
-
-  @override
-  void dispose() {
-    _viewModel.dispose();
-    super.dispose();
-  }
 
   void alertError(String msg) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
@@ -120,11 +107,13 @@ class _ReportScreenState extends State<ReportScreen> {
     if (_dates.length > 1) {
       dateTo = DateFormat('yyyy-MM-dd').format(_dates[1]!);
     }
-    final result = await _viewModel.getReportTraffic(
-      type: _reportType,
-      date: date,
-      dateTo: dateTo,
-    );
+    final result = await ref
+        .read(reportViewModelProvider.notifier)
+        .getReportTraffic(
+          type: _reportType,
+          date: date,
+          dateTo: dateTo,
+        );
     switch (result) {
       case Error<List<ReportTrafficModel>>():
         alertError(result.error.toString());

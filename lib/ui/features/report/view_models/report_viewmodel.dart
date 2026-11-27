@@ -1,15 +1,17 @@
+import 'package:carpark/config/injector.dart';
 import 'package:carpark/data/repositories/report/report_repository.dart';
 import 'package:carpark/domain/models/report_traffic_model.dart';
 import 'package:carpark/utils/result.dart';
-import 'package:flutter/foundation.dart';
-import 'package:injectable/injectable.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-@injectable
-class ReportViewModel extends ChangeNotifier {
-  new({required ReportRepository reportRepository})
-    : _reportRepository = reportRepository;
+part 'report_viewmodel.g.dart';
 
-  final ReportRepository _reportRepository;
+@riverpod
+class ReportViewModel extends _$ReportViewModel {
+  ReportRepository get _reportRepository => getIt<ReportRepository>();
+
+  @override
+  void build() {}
 
   Future<Result<List<ReportTrafficModel>>> getReportTraffic({
     required String type,

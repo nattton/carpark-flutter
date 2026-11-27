@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:carpark/config/injector.dart';
 import 'package:carpark/domain/models/registered_user.dart';
 import 'package:carpark/routing/routes.dart';
 import 'package:carpark/ui/features/registered_user/view_models/registered_user_create_viewmodel.dart';
@@ -10,84 +9,73 @@ import 'package:carpark/ui/features/registered_user/views/page/registered_user_c
 import 'package:carpark/ui/features/registered_user/views/page/registered_user_update_screen.dart';
 import 'package:carpark/ui/features/registered_user/views/registered_user_list_header_widget.dart';
 import 'package:carpark/ui/features/registered_user/views/registered_user_list_row_widget.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-class RegisteredUserListScreen extends StatefulWidget {
+class RegisteredUserListScreen extends ConsumerStatefulWidget {
   const new({super.key});
 
   @override
-  State<RegisteredUserListScreen> createState() =>
+  ConsumerState<RegisteredUserListScreen> createState() =>
       _RegisteredUserListScreenState();
 
   static Widget get page => const RegisteredUserListScreen();
 }
 
-class _RegisteredUserListScreenState extends State<RegisteredUserListScreen> {
-  late final RegisteredUserListViewModel _listViewModel;
-  late final RegisteredUserCreateViewModel _createViewModel;
-  late final RegisteredUserUpdateViewModel _updateViewModel;
+class _RegisteredUserListScreenState
+    extends ConsumerState<RegisteredUserListScreen> {
   final _searchController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    _listViewModel = getIt<RegisteredUserListViewModel>();
-    _createViewModel = getIt<RegisteredUserCreateViewModel>()..initialize();
-    _updateViewModel = getIt<RegisteredUserUpdateViewModel>();
-    unawaited(_listViewModel.getRegisteredUserList());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(registeredUserCreateViewModelProvider.notifier).initialize();
+      unawaited(
+        ref
+            .read(registeredUserListViewModelProvider.notifier)
+            .getRegisteredUserList(),
+      );
+    });
   }
 
   @override
   void dispose() {
     _searchController.dispose();
-    _listViewModel.dispose();
-    _createViewModel.dispose();
-    _updateViewModel.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: _listViewModel,
-      builder: (context, _) {
-        switch (_listViewModel.mode) {
-          case RegisteredUserListMode.creating:
-            return RegisteredUserCreate(
-              viewModel: _createViewModel,
-              listViewModel: _listViewModel,
-            );
-          case RegisteredUserListMode.updating:
-            return RegisteredUserUpdateScreen(
-              viewModel: _updateViewModel,
-              listViewModel: _listViewModel,
-            );
-          case RegisteredUserListMode.list:
-            return Column(
-              children: [
-                _buildSearchBar(),
-                const RegisteredUserListHeaderWidget(),
-                Expanded(
-                  child: Builder(
-                    builder: (context) {
-                      if (_listViewModel.isLoading) {
-                        return const Center(child: CircularProgressIndicator());
-                      }
-                      if (_listViewModel.errorMessage != null) {
-                        return Center(
-                          child: Text(_listViewModel.errorMessage!),
-                        );
-                      }
-                      return _buildList(_listViewModel.registeredUsers);
-                    },
-                  ),
-                ),
-              ],
-            );
-        }
-      },
-    );
+    final state = ref.watch(registeredUserListViewModelProvider);
+
+    switch (state.mode) {
+      case RegisteredUserListMode.creating:
+        return const RegisteredUserCreate();
+      case RegisteredUserListMode.updating:
+        return const RegisteredUserUpdateScreen();
+      case RegisteredUserListMode.list:
+        return Column(
+          children: [
+            _buildSearchBar(),
+            const RegisteredUserListHeaderWidget(),
+            Expanded(
+              child: Builder(
+                builder: (context) {
+                  if (state.isLoading) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  if (state.errorMessage != null) {
+                    return Center(child: Text(state.errorMessage!));
+                  }
+                  return _buildList(state.registeredUsers);
+                },
+              ),
+            ),
+          ],
+        );
+    }
   }
 
   Widget _buildSearchBar() {
@@ -121,7 +109,9 @@ class _RegisteredUserListScreenState extends State<RegisteredUserListScreen> {
           padding: const EdgeInsets.all(8),
           child: IconButton(
             onPressed: () {
-              _listViewModel.startCreating();
+              ref
+                  .read(registeredUserListViewModelProvider.notifier)
+                  .startCreating();
             },
             icon: const Icon(Icons.person_add),
             tooltip: 'สร้างผู้ติดต่อใหม่',
@@ -143,9 +133,13 @@ class _RegisteredUserListScreenState extends State<RegisteredUserListScreen> {
             );
           },
           onEditTap: () {
-            _listViewModel.startUpdating();
+            ref
+                .read(registeredUserListViewModelProvider.notifier)
+                .startUpdating();
             unawaited(
-              _updateViewModel.getRegisteredUser(registeredUsers[index].id),
+              ref
+                  .read(registeredUserUpdateViewModelProvider.notifier)
+                  .getRegisteredUser(registeredUsers[index].id),
             );
           },
         );
@@ -154,6 +148,10 @@ class _RegisteredUserListScreenState extends State<RegisteredUserListScreen> {
   }
 
   void onSearchTextChanged(String text) {
-    unawaited(_listViewModel.searchRegisteredUser(text));
+    unawaited(
+      ref
+          .read(registeredUserListViewModelProvider.notifier)
+          .searchRegisteredUser(text),
+    );
   }
 }

@@ -4,39 +4,38 @@ import 'package:carpark/ui/features/auth/login/views/login_button.dart';
 import 'package:carpark/ui/features/auth/login/views/login_password_field.dart';
 import 'package:carpark/ui/features/auth/login/views/login_username_field.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
-import 'package:flutter_it/flutter_it.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-class LoginScreen extends WatchingWidget {
+class LoginScreen extends ConsumerWidget {
   const new({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    registerHandler(
-      select: (LoginViewModel viewModel) => viewModel.loginCommand.isRunning,
-      handler: (context, isRunning, cancel) async {
-        if (isRunning) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen<AsyncValue<bool>>(
+      loginViewModelProvider.select((state) => state.loginStatus),
+      (previous, next) async {
+        if (next.isLoading) {
           await EasyLoading.show();
         } else {
           await EasyLoading.dismiss();
         }
-      },
-    );
 
-    registerHandler(
-      select: (LoginViewModel viewModel) => viewModel.loginCommand,
-      handler: (context, value, cancel) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Login Success')));
-      },
-    );
+        if (!context.mounted) return;
 
-    registerHandler(
-      select: (LoginViewModel viewModel) => viewModel.loginCommand.errors,
-      handler: (context, error, cancel) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error?.error.toString() ?? 'Unknown Error')),
+        next.whenOrNull(
+          data: (success) {
+            if (success) {
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(const SnackBar(content: Text('Login Success')));
+            }
+          },
+          error: (error, _) {
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text(error.toString())));
+          },
         );
       },
     );

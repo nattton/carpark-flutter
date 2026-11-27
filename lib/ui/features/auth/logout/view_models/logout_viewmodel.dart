@@ -1,28 +1,29 @@
+import 'package:carpark/config/injector.dart';
 import 'package:carpark/data/repositories/auth/auth_repository.dart';
 import 'package:carpark/utils/result.dart';
-import 'package:flutter_it/flutter_it.dart';
-import 'package:injectable/injectable.dart';
 import 'package:logging/logging.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-@singleton
-class LogoutViewModel extends ChangeNotifier {
-  new({required AuthRepository authRepository})
-    : _authRepository = authRepository {
-    logoutCommand = Command.createAsync<void, Result<void>>(
-      initialValue: const Result.ok(null),
-      (params) async {
-        final result = await _authRepository.logout();
-        if (result is Error<void>) {
-          _log.warning('Logout failed! ${result.error}');
-        }
-        return result;
-      },
-    );
-  }
+part 'logout_viewmodel.g.dart';
 
-  final AuthRepository _authRepository;
+@riverpod
+class LogoutViewModel extends _$LogoutViewModel {
   final _log = Logger('LogoutViewModel');
 
-  late Command<void, Result<void>> logoutCommand;
+  AuthRepository get _authRepository => getIt<AuthRepository>();
+
+  @override
+  AsyncValue<void> build() => const AsyncData(null);
+
+  Future<Result<void>> logout() async {
+    state = const AsyncLoading();
+    final result = await _authRepository.logout();
+    if (result is Error<void>) {
+      _log.warning('Logout failed! ${result.error}');
+      state = AsyncError(result.error, StackTrace.current);
+    } else {
+      state = const AsyncData(null);
+    }
+    return result;
+  }
 }

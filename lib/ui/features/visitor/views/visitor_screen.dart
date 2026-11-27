@@ -1,8 +1,8 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:calendar_date_picker2/calendar_date_picker2.dart';
 import 'package:carpark/config/constants.dart';
-import 'package:carpark/config/injector.dart';
 import 'package:carpark/domain/models/visitor_model.dart';
 import 'package:carpark/routing/routes.dart';
 import 'package:carpark/ui/features/visitor/view_models/visitor_viewmodel.dart';
@@ -11,28 +11,46 @@ import 'package:carpark/ui/features/visitor/views/visitor_list_card.dart';
 import 'package:excel/excel.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter_it/flutter_it.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
-class VisitorScreen extends WatchingStatefulWidget {
+class VisitorScreen extends ConsumerStatefulWidget {
   const new({super.key});
 
   @override
-  State<VisitorScreen> createState() => _VisitorScreenState();
+  ConsumerState<VisitorScreen> createState() => _VisitorScreenState();
 }
 
-class _VisitorScreenState extends State<VisitorScreen> {
+class _VisitorScreenState extends ConsumerState<VisitorScreen> {
+  final _searchController = TextEditingController();
   List<DateTime?> _dates = [DateTime.now()];
   int _selectedCol = 0;
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final now = DateTime.now();
+      _selectDate([DateTime(now.year, now.month, now.day)]);
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
   void _selectDate(List<DateTime?> newSelectedDate) {
-    getIt<VisitorViewmodel>().getVisitorsCommand.run(newSelectedDate);
+    unawaited(
+      ref.read(visitorViewmodelProvider.notifier).getVisitors(newSelectedDate),
+    );
   }
 
   void sortBy(String fieldName) {
-    getIt<VisitorViewmodel>().sortByChangedCommand.run(fieldName);
+    ref.read(visitorViewmodelProvider.notifier).setSortBy(fieldName);
   }
 
   void alertError(String msg) {
@@ -41,19 +59,12 @@ class _VisitorScreenState extends State<VisitorScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final searchController = createOnce(TextEditingController.new);
-
-    callOnce((_) {
-      final now = DateTime.now();
-      _selectDate([DateTime(now.year, now.month, now.day)]);
-    });
-
-    final isRunning = watchValue(
-      (VisitorViewmodel viewModel) => viewModel.getVisitorsCommand.isRunning,
+    final isRunning = ref.watch(
+      visitorViewmodelProvider.select((state) => state.isLoading),
     );
 
-    final filteredVisitors = watchValue(
-      (VisitorViewmodel viewModel) => viewModel.filteredVisitorsCommand,
+    final filteredVisitors = ref.watch(
+      visitorViewmodelProvider.select((state) => state.filteredVisitors),
     );
 
     return Column(
@@ -106,16 +117,16 @@ class _VisitorScreenState extends State<VisitorScreen> {
         Padding(
           padding: const EdgeInsets.all(8),
           child: TextField(
-            controller: searchController,
+            controller: _searchController,
             autocorrect: false,
             onChanged: (value) =>
-                getIt<VisitorViewmodel>().filterChangedCommand(value),
+                ref.read(visitorViewmodelProvider.notifier).setFilter(value),
             decoration: InputDecoration(
               labelText: 'Search',
               suffixIcon: GestureDetector(
                 onTap: () {
-                  searchController.clear();
-                  getIt<VisitorViewmodel>().filterChangedCommand('');
+                  _searchController.clear();
+                  ref.read(visitorViewmodelProvider.notifier).setFilter('');
                 },
                 child: const Icon(Icons.clear),
               ),
@@ -168,7 +179,7 @@ class _VisitorScreenState extends State<VisitorScreen> {
   }
 
   Excel generateExcel() {
-    final visitors = getIt<VisitorViewmodel>().filteredVisitorsCommand.value;
+    final visitors = ref.read(visitorViewmodelProvider).filteredVisitors;
     final excel = Excel.createExcel();
     final sheetObject = excel['Sheet1'];
 
@@ -256,7 +267,7 @@ class _VisitorScreenState extends State<VisitorScreen> {
       fileName = '$fileName-$dateTo';
     }
 
-    final filter = getIt<VisitorViewmodel>().filterChangedCommand.value;
+    final filter = ref.read(visitorViewmodelProvider).filter;
     if (filter.isNotEmpty) {
       fileName = '$fileName-$filter';
     }

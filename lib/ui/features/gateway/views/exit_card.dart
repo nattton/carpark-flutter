@@ -1,16 +1,16 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:carpark/config/constants.dart';
 import 'package:carpark/ui/features/home/view_models/last_gate_viewmodel.dart';
-import 'package:flutter_it/flutter_it.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-class ExitCard extends WatchingWidget {
+class ExitCard extends ConsumerWidget {
   const new({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final gateLogOut = watchValue(
-      (LastGateViewmodel viewModel) => viewModel.gateOut,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final gateLogOut = ref.watch(
+      lastGateViewmodelProvider.select((state) => state.gateOut),
     );
     return Card(
       shape: RoundedRectangleBorder(

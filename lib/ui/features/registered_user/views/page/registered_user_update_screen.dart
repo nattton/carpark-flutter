@@ -7,26 +7,20 @@ import 'package:carpark/ui/features/registered_user/view_models/registered_user_
 import 'package:carpark/ui/features/registered_user/view_models/registered_user_update_viewmodel.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:material_ui/material_ui.dart';
 
-class RegisteredUserUpdateScreen extends StatefulWidget {
-  const new({
-    required this.viewModel,
-    required this.listViewModel,
-    super.key,
-  });
-
-  final RegisteredUserUpdateViewModel viewModel;
-  final RegisteredUserListViewModel listViewModel;
+class RegisteredUserUpdateScreen extends ConsumerStatefulWidget {
+  const new({super.key});
 
   @override
-  State<RegisteredUserUpdateScreen> createState() =>
+  ConsumerState<RegisteredUserUpdateScreen> createState() =>
       _RegisteredUserUpdateScreenState();
 }
 
 class _RegisteredUserUpdateScreenState
-    extends State<RegisteredUserUpdateScreen> {
+    extends ConsumerState<RegisteredUserUpdateScreen> {
   final TextEditingController _idCardController = TextEditingController();
   final TextEditingController _thaiNameController = TextEditingController();
   final TextEditingController _engNameController = TextEditingController();
@@ -38,14 +32,7 @@ class _RegisteredUserUpdateScreenState
   final TextEditingController _expiredDateController = TextEditingController();
 
   @override
-  void initState() {
-    super.initState();
-    widget.viewModel.addListener(_onViewModelChanged);
-  }
-
-  @override
   void dispose() {
-    widget.viewModel.removeListener(_onViewModelChanged);
     _idCardController.dispose();
     _thaiNameController.dispose();
     _engNameController.dispose();
@@ -58,29 +45,28 @@ class _RegisteredUserUpdateScreenState
     super.dispose();
   }
 
-  Future<void> _onViewModelChanged() async {
-    final vm = widget.viewModel;
-    switch (vm.status) {
+  Future<void> _onStateChanged(RegisteredUserUpdateState state) async {
+    switch (state.status) {
       case RegisteredUserUpdateStatus.initial:
       case RegisteredUserUpdateStatus.selectingExpiredDate:
       case RegisteredUserUpdateStatus.selectType:
         break;
       case RegisteredUserUpdateStatus.selectExpiredDateSuccess:
-        _expiredDateController.text = vm.registeredUser.expiredDate!
+        _expiredDateController.text = state.registeredUser.expiredDate!
             .toDateString();
       case RegisteredUserUpdateStatus.loading:
       case RegisteredUserUpdateStatus.updating:
         await EasyLoading.show();
       case RegisteredUserUpdateStatus.loadSuccess:
-        _idCardController.text = vm.registeredUser.idCard;
-        _thaiNameController.text = vm.registeredUser.thaiName;
-        _engNameController.text = vm.registeredUser.engName;
-        _birthdateController.text = vm.registeredUser.birthdate;
-        _genderController.text = vm.registeredUser.gender;
-        _addressNameController.text = vm.registeredUser.address;
-        _telephoneController.text = vm.registeredUser.telephone;
-        _typeController.text = vm.registeredUser.type;
-        _expiredDateController.text = vm.registeredUser.expiredDate!
+        _idCardController.text = state.registeredUser.idCard;
+        _thaiNameController.text = state.registeredUser.thaiName;
+        _engNameController.text = state.registeredUser.engName;
+        _birthdateController.text = state.registeredUser.birthdate;
+        _genderController.text = state.registeredUser.gender;
+        _addressNameController.text = state.registeredUser.address;
+        _telephoneController.text = state.registeredUser.telephone;
+        _typeController.text = state.registeredUser.type;
+        _expiredDateController.text = state.registeredUser.expiredDate!
             .toDateString();
         await EasyLoading.dismiss();
       case RegisteredUserUpdateStatus.updateSuccess:
@@ -89,7 +75,11 @@ class _RegisteredUserUpdateScreenState
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('อัพเดทผู้ใช้งานสำเร็จ')),
           );
-          unawaited(widget.listViewModel.getRegisteredUserList());
+          unawaited(
+            ref
+                .read(registeredUserListViewModelProvider.notifier)
+                .getRegisteredUserList(),
+          );
         }
       case RegisteredUserUpdateStatus.loadFailure:
       case RegisteredUserUpdateStatus.updateFailure:
@@ -98,81 +88,90 @@ class _RegisteredUserUpdateScreenState
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(SnackBar(content: Text(vm.message)));
+          ).showSnackBar(SnackBar(content: Text(state.message)));
         }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: widget.viewModel,
-      builder: (context, _) {
-        final vm = widget.viewModel;
-        switch (vm.status) {
-          case RegisteredUserUpdateStatus.initial:
-          case RegisteredUserUpdateStatus.loading:
-          case RegisteredUserUpdateStatus.updating:
-          case RegisteredUserUpdateStatus.failure:
-          case RegisteredUserUpdateStatus.loadFailure:
-            return const SizedBox();
-          case RegisteredUserUpdateStatus.updateFailure:
-          case RegisteredUserUpdateStatus.loadSuccess:
-          case RegisteredUserUpdateStatus.updateSuccess:
-          case RegisteredUserUpdateStatus.selectingExpiredDate:
-          case RegisteredUserUpdateStatus.selectExpiredDateSuccess:
-          case RegisteredUserUpdateStatus.selectType:
-            break;
-        }
+    ref.listen<RegisteredUserUpdateState>(
+      registeredUserUpdateViewModelProvider,
+      (_, next) => unawaited(_onStateChanged(next)),
+    );
 
-        return Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            children: <Widget>[
-              ..._buildInputFields(vm),
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  ElevatedButton(
-                    onPressed: () {
-                      unawaited(
-                        vm.updateRegisteredUser(
-                          UpdateRegisteredUserRequest(
-                            id: vm.registeredUser.id,
-                            idCard: _idCardController.text,
-                            engName: _engNameController.text,
-                            thaiName: _thaiNameController.text,
-                            birthdate: _birthdateController.text,
-                            gender: _genderController.text,
-                            address: _addressNameController.text,
-                            telephone: _telephoneController.text,
-                            type: _typeController.text,
-                            expiredDate: vm.registeredUser.expiredDate!
-                                .toDateString(),
-                          ),
-                        ),
-                      );
-                    },
-                    child: const Text('ยืนยัน'),
-                  ),
-                  const SizedBox(width: 32),
-                  ElevatedButton(
-                    onPressed: () {
-                      unawaited(widget.listViewModel.getRegisteredUserList());
-                    },
-                    child: const Text('ยกเลิก'),
-                  ),
-                ],
+    final state = ref.watch(registeredUserUpdateViewModelProvider);
+    final notifier = ref.read(registeredUserUpdateViewModelProvider.notifier);
+
+    switch (state.status) {
+      case RegisteredUserUpdateStatus.initial:
+      case RegisteredUserUpdateStatus.loading:
+      case RegisteredUserUpdateStatus.updating:
+      case RegisteredUserUpdateStatus.failure:
+      case RegisteredUserUpdateStatus.loadFailure:
+        return const SizedBox();
+      case RegisteredUserUpdateStatus.updateFailure:
+      case RegisteredUserUpdateStatus.loadSuccess:
+      case RegisteredUserUpdateStatus.updateSuccess:
+      case RegisteredUserUpdateStatus.selectingExpiredDate:
+      case RegisteredUserUpdateStatus.selectExpiredDateSuccess:
+      case RegisteredUserUpdateStatus.selectType:
+        break;
+    }
+
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        children: <Widget>[
+          ..._buildInputFields(state, notifier),
+          const SizedBox(height: 16),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              ElevatedButton(
+                onPressed: () {
+                  unawaited(
+                    notifier.updateRegisteredUser(
+                      UpdateRegisteredUserRequest(
+                        id: state.registeredUser.id,
+                        idCard: _idCardController.text,
+                        engName: _engNameController.text,
+                        thaiName: _thaiNameController.text,
+                        birthdate: _birthdateController.text,
+                        gender: _genderController.text,
+                        address: _addressNameController.text,
+                        telephone: _telephoneController.text,
+                        type: _typeController.text,
+                        expiredDate: state.registeredUser.expiredDate!
+                            .toDateString(),
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('ยืนยัน'),
+              ),
+              const SizedBox(width: 32),
+              ElevatedButton(
+                onPressed: () {
+                  unawaited(
+                    ref
+                        .read(registeredUserListViewModelProvider.notifier)
+                        .getRegisteredUserList(),
+                  );
+                },
+                child: const Text('ยกเลิก'),
               ),
             ],
           ),
-        );
-      },
+        ],
+      ),
     );
   }
 
-  List<Widget> _buildInputFields(RegisteredUserUpdateViewModel vm) {
+  List<Widget> _buildInputFields(
+    RegisteredUserUpdateState vm,
+    RegisteredUserUpdateViewModel notifier,
+  ) {
     return [
       SizedBox(
         height: 120,
@@ -304,7 +303,7 @@ class _RegisteredUserUpdateScreenState
                   if (value == 'อื่นๆ') {
                     _typeController.text = '';
                   }
-                  vm.selectType(value ?? '');
+                  notifier.selectType(value ?? '');
                   setState(() {});
                 },
                 validator: FormBuilderValidators.required<String>(),
@@ -348,7 +347,7 @@ class _RegisteredUserUpdateScreenState
                   borderRadius: BorderRadius.circular(15),
                 );
                 if (results != null) {
-                  vm.selectExpiredDate(results);
+                  notifier.selectExpiredDate(results);
                 }
               },
               child: TextField(
@@ -368,7 +367,7 @@ class _RegisteredUserUpdateScreenState
                     borderRadius: BorderRadius.circular(15),
                   );
                   if (results != null) {
-                    vm.selectExpiredDate(results);
+                    notifier.selectExpiredDate(results);
                   }
                 },
                 controller: _expiredDateController,

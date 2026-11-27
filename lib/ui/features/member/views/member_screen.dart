@@ -1,44 +1,65 @@
+import 'dart:async';
+
 import 'package:carpark/config/constants.dart';
-import 'package:carpark/config/injector.dart';
-import 'package:carpark/data/repositories/member/member_repository.dart';
+import 'package:carpark/domain/models/member_model.dart';
+import 'package:carpark/domain/models/response_model.dart';
+import 'package:carpark/domain/models/vehicle_model.dart';
 import 'package:carpark/routing/routes.dart';
 import 'package:carpark/ui/features/member/view_models/member_list_viewmodel.dart';
 import 'package:carpark/ui/features/member/view_models/member_viewmodel.dart';
 import 'package:carpark/ui/features/member/views/vehicle_form_widget.dart';
 import 'package:carpark/ui/features/member/views/vehicle_header_card.dart';
 import 'package:carpark/ui/features/member/views/vehicle_list_card.dart';
+import 'package:carpark/utils/result.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
-import 'package:flutter_it/flutter_it.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rflutter_alert/rflutter_alert.dart';
 
-class MemberScreen extends WatchingWidget {
+class MemberScreen extends ConsumerStatefulWidget {
   const new({required this.memberId, super.key});
 
   final int memberId;
 
   @override
-  Widget build(BuildContext context) {
-    pushScope(
-      init: (di) => di.registerSingleton<MemberViewModel>(
-        MemberViewModel(memberRepository: getIt<MemberRepository>()),
-      ),
-      dispose: getIt<MemberListViewModel>().getMemberListCommand.call,
-    );
-    callOnce((_) {
-      getIt<MemberViewModel>().getMemberCommand.run(memberId);
+  ConsumerState<MemberScreen> createState() => _MemberScreenState();
+}
+
+class _MemberScreenState extends ConsumerState<MemberScreen> {
+  late final MemberListViewModel _memberListNotifier;
+
+  @override
+  void initState() {
+    super.initState();
+    _memberListNotifier = ref.read(memberListViewModelProvider.notifier);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final result = await ref
+          .read(memberViewModelProvider.notifier)
+          .getMember(widget.memberId);
+      if (result is Error<MemberModel> && mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('ไม่สามารถดึงข้อมูลได้')));
+        context.pop();
+      }
     });
+  }
 
-    _registerHandler();
+  @override
+  void dispose() {
+    unawaited(_memberListNotifier.getMemberList());
+    super.dispose();
+  }
 
-    final isRunning = watchValue(
-      (MemberViewModel viewModel) => viewModel.getMemberCommand.isRunning,
+  @override
+  Widget build(BuildContext context) {
+    final isRunning = ref.watch(
+      memberViewModelProvider.select((state) => state.isLoading),
     );
-
-    final memberIdCommand = watchValue(
-      (MemberViewModel viewModel) => viewModel.memberIdCommand,
+    final memberIdState = ref.watch(
+      memberViewModelProvider.select((state) => state.memberId),
     );
 
     if (isRunning) return const Center(child: CircularProgressIndicator());
@@ -81,7 +102,7 @@ class MemberScreen extends WatchingWidget {
               ),
             ],
           ),
-          if (memberIdCommand > 0)
+          if (memberIdState > 0)
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
@@ -89,8 +110,7 @@ class MemberScreen extends WatchingWidget {
                   padding: const EdgeInsets.all(8),
                   child: Center(
                     child: ElevatedButton(
-                      onPressed:
-                          getIt<MemberViewModel>().updateMemberCommand.run,
+                      onPressed: _onUpdateMember,
                       child: const Text('บันทึกข้อมูล'),
                     ),
                   ),
@@ -102,14 +122,14 @@ class MemberScreen extends WatchingWidget {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.green,
                       ),
-                      onPressed: getIt<MemberViewModel>().newVehicleCommand.run,
+                      onPressed: _onNewVehicle,
                       child: const Text('สร้างทะเบียนรถ'),
                     ),
                   ),
                 ),
               ],
             ),
-          if (memberIdCommand == 0)
+          if (memberIdState == 0)
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
@@ -117,8 +137,7 @@ class MemberScreen extends WatchingWidget {
                   padding: const EdgeInsets.all(8),
                   child: Center(
                     child: ElevatedButton(
-                      onPressed:
-                          getIt<MemberViewModel>().createMemberCommand.run,
+                      onPressed: _onCreateMember,
                       child: const Text('สร้างข้อมูลสมาชิก'),
                     ),
                   ),
@@ -126,182 +145,158 @@ class MemberScreen extends WatchingWidget {
               ],
             ),
           const VehicleHeaderCard(),
-          const Expanded(child: VehiclesListViewWidget()),
+          Expanded(
+            child: VehiclesListViewWidget(onTapVehicle: _onEditVehicle),
+          ),
         ],
       ),
     );
   }
 
-  void _registerHandler() {
-    registerHandler(
-      select: (MemberViewModel viewModel) => viewModel.createMemberCommand,
-      handler: (context, value, cancel) async {
+  Future<void> _onCreateMember() async {
+    final result = await ref
+        .read(memberViewModelProvider.notifier)
+        .createMember();
+    if (!mounted) return;
+    switch (result) {
+      case Ok<MemberModel>():
         context.pop();
-        await context.push(Routes.memberWithId(value.id));
-      },
-    );
+        await context.push(Routes.memberWithId(result.value.id));
+      case Error<MemberModel>():
+        _showCreateError();
+    }
+  }
 
-    registerHandler(
-      select: (MemberViewModel viewModel) =>
-          viewModel.createMemberCommand.errors,
-      handler: _onCreateError,
-    );
-
-    registerHandler(
-      select: (MemberViewModel viewModel) => viewModel.getMemberCommand.errors,
-      handler: (context, error, cancel) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('ไม่สามารถดึงข้อมูลได้')));
-        context.pop();
-      },
-    );
-
-    registerHandler(
-      select: (MemberViewModel viewModel) => viewModel.updateMemberCommand,
-      handler: (context, value, cancel) {
+  Future<void> _onUpdateMember() async {
+    final result = await ref
+        .read(memberViewModelProvider.notifier)
+        .updateMember();
+    if (!mounted) return;
+    switch (result) {
+      case Ok<ResponseModel>():
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text('บันทึกข้อมูลเรียบร้อย')));
-        getIt<MemberViewModel>().getMemberCommand.run(memberId);
-      },
-    );
+        await ref
+            .read(memberViewModelProvider.notifier)
+            .getMember(widget.memberId);
+      case Error<ResponseModel>():
+        _showUpdateError();
+    }
+  }
 
-    registerHandler(
-      select: (MemberViewModel viewModel) =>
-          viewModel.updateMemberCommand.errors,
-      handler: _onUpdateError,
-    );
+  Future<void> _onNewVehicle() async {
+    ref.read(memberViewModelProvider.notifier).startNewVehicle();
+    await Alert(
+      context: context,
+      title: 'สร้างทะเบียนรถ',
+      content: const VehicleFormWidget(),
+      buttons: [
+        DialogButton(
+          onPressed: _onCreateVehicle,
+          child: const Text(
+            'สร้าง',
+            style: TextStyle(color: Colors.white, fontSize: 20),
+          ),
+        ),
+      ],
+    ).show();
+  }
 
-    registerHandler(
-      select: (MemberViewModel viewModel) => viewModel.newVehicleCommand,
-      handler: (context, _, _) async {
-        await Alert(
-          context: context,
-          title: 'สร้างทะเบียนรถ',
-          content: const VehicleFormWidget(),
-          buttons: [
-            DialogButton(
-              onPressed: getIt<MemberViewModel>().createVehicleCommand.run,
-              child: const Text(
-                'สร้าง',
-                style: TextStyle(color: Colors.white, fontSize: 20),
-              ),
-            ),
-          ],
-        ).show();
-      },
-    );
+  Future<void> _onEditVehicle(VehicleModel vehicle) async {
+    ref.read(memberViewModelProvider.notifier).startEditVehicle(vehicle);
+    await Alert(
+      context: context,
+      title: 'แก้ไขทะเบียนรถ',
+      content: const VehicleFormWidget(),
+      buttons: [
+        DialogButton(
+          onPressed: _onUpdateVehicle,
+          child: const Text(
+            'บันทึก',
+            style: TextStyle(color: Colors.white, fontSize: 20),
+          ),
+        ),
+        DialogButton(
+          color: Colors.red,
+          onPressed: () => alertDelete(context),
+          child: const Text(
+            'ลบ',
+            style: TextStyle(color: Colors.white, fontSize: 20),
+          ),
+        ),
+      ],
+    ).show();
+  }
 
-    registerHandler(
-      select: (MemberViewModel viewModel) => viewModel.editVehicleCommand,
-      handler: (context, _, _) async {
-        await Alert(
-          context: context,
-          title: 'แก้ไขทะเบียนรถ',
-          content: const VehicleFormWidget(),
-          buttons: [
-            DialogButton(
-              onPressed: getIt<MemberViewModel>().updateVehicleCommand.run,
-              child: const Text(
-                'บันทึก',
-                style: TextStyle(color: Colors.white, fontSize: 20),
-              ),
-            ),
-            DialogButton(
-              color: Colors.red,
-              onPressed: () => alertDelete(context),
-              child: const Text(
-                'ลบ',
-                style: TextStyle(color: Colors.white, fontSize: 20),
-              ),
-            ),
-          ],
-        ).show();
-      },
-    );
-
-    registerHandler(
-      select: (MemberViewModel viewModel) => viewModel.createVehicleCommand,
-      handler: (context, value, cancel) {
+  Future<void> _onCreateVehicle() async {
+    final result = await ref
+        .read(memberViewModelProvider.notifier)
+        .createVehicle();
+    if (!mounted) return;
+    switch (result) {
+      case Ok<ResponseModel>():
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text('บันทึกข้อมูลเรียบร้อย')));
         GoRouter.of(context).pop();
-      },
-    );
+      case Error<ResponseModel>():
+        _showCreateError();
+    }
+  }
 
-    registerHandler(
-      select: (MemberViewModel viewModel) =>
-          viewModel.createVehicleCommand.errors,
-      handler: _onCreateError,
-    );
-
-    registerHandler(
-      select: (MemberViewModel viewModel) => viewModel.updateVehicleCommand,
-      handler: (context, value, cancel) {
+  Future<void> _onUpdateVehicle() async {
+    final result = await ref
+        .read(memberViewModelProvider.notifier)
+        .updateVehicle();
+    if (!mounted) return;
+    switch (result) {
+      case Ok<ResponseModel>():
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text('บันทึกข้อมูลเรียบร้อย')));
         context.pop();
-      },
-    );
+      case Error<ResponseModel>():
+        _showUpdateError();
+    }
+  }
 
-    registerHandler(
-      select: (MemberViewModel viewModel) =>
-          viewModel.updateVehicleCommand.errors,
-      handler: _onUpdateError,
-    );
-
-    registerHandler(
-      select: (MemberViewModel viewModel) => viewModel.deleteVehicleCommand,
-      handler: (context, value, cancel) {
+  Future<void> _onDeleteVehicle(int vehicleId) async {
+    final result = await ref
+        .read(memberViewModelProvider.notifier)
+        .deleteVehicle(vehicleId);
+    if (!mounted) return;
+    switch (result) {
+      case Ok<void>():
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text('ลบข้อมูลเรียบร้อย')));
         context.pop();
-      },
-    );
-
-    registerHandler(
-      select: (MemberViewModel viewModel) =>
-          viewModel.deleteVehicleCommand.errors,
-      handler: _onDeleteError,
-    );
+      case Error<void>():
+        _showDeleteError();
+    }
   }
 
-  void _onCreateError(
-    BuildContext context,
-    dynamic error,
-    void Function() cancel,
-  ) {
+  void _showCreateError() {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('ไม่สามารถสร้างข้อมูลได้ ลองใหม่อีกครั้ง')),
     );
   }
 
-  void _onUpdateError(
-    BuildContext context,
-    dynamic error,
-    void Function() cancel,
-  ) {
+  void _showUpdateError() {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('ไม่สามารถบันทึกข้อมูลได้ ลองใหม่อีกครั้ง')),
     );
   }
 
-  void _onDeleteError(
-    BuildContext context,
-    CommandError<int>? error,
-    void Function() cancel,
-  ) {
+  void _showDeleteError() {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('ไม่สามารถลบข้อมูลได้ ลองใหม่อีกครั้ง')),
     );
   }
 
   Future<void> alertDelete(BuildContext context) async {
-    final vehicle = getIt<MemberViewModel>().vehicleEditing.value;
+    final vehicle = ref.read(memberViewModelProvider).vehicleEditing;
     if (vehicle == null) return;
     await Alert(
       context: context,
@@ -313,7 +308,9 @@ class MemberScreen extends WatchingWidget {
           color: Colors.red,
           onPressed: () {
             GoRouter.of(context).pop();
-            getIt<MemberViewModel>().deleteVehicleCommand.run(vehicle.id);
+            if (vehicle.id != null) {
+              unawaited(_onDeleteVehicle(vehicle.id!));
+            }
           },
           child: const Text(
             'ลบ',
@@ -332,13 +329,13 @@ class MemberScreen extends WatchingWidget {
   }
 }
 
-class MemberNameFieldWidget extends WatchingWidget {
+class MemberNameFieldWidget extends ConsumerWidget {
   const new({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final name = watchValue(
-      (MemberViewModel viewModel) => viewModel.nameCommand,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final name = ref.watch(
+      memberViewModelProvider.select((state) => state.name),
     );
     return TextFormField(
       initialValue: name,
@@ -351,19 +348,19 @@ class MemberNameFieldWidget extends WatchingWidget {
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
       ),
       onChanged: (value) {
-        getIt<MemberViewModel>().nameCommand(value);
+        ref.read(memberViewModelProvider.notifier).setName(value);
       },
     );
   }
 }
 
-class MemberTelephoneFieldWidget extends WatchingWidget {
+class MemberTelephoneFieldWidget extends ConsumerWidget {
   const new({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final telephone = watchValue(
-      (MemberViewModel viewModel) => viewModel.telephoneCommand,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final telephone = ref.watch(
+      memberViewModelProvider.select((state) => state.telephone),
     );
     return TextFormField(
       initialValue: telephone,
@@ -376,19 +373,19 @@ class MemberTelephoneFieldWidget extends WatchingWidget {
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
       ),
       onChanged: (value) {
-        getIt<MemberViewModel>().telephoneCommand(value);
+        ref.read(memberViewModelProvider.notifier).setTelephone(value);
       },
     );
   }
 }
 
-class MemberTypeRadioWidget extends WatchingWidget {
+class MemberTypeRadioWidget extends ConsumerWidget {
   const new({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final memberType = watchValue(
-      (MemberViewModel viewModel) => viewModel.typeCommand,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final memberType = ref.watch(
+      memberViewModelProvider.select((state) => state.type),
     );
     return FormBuilderRadioGroup<String>(
       decoration: InputDecoration(
@@ -402,18 +399,22 @@ class MemberTypeRadioWidget extends WatchingWidget {
       options: kMemberTypeList
           .map((lang) => FormBuilderFieldOption(value: lang))
           .toList(growable: false),
-      onChanged: (value) => getIt<MemberViewModel>().typeCommand(value),
+      onChanged: (value) {
+        if (value != null) {
+          ref.read(memberViewModelProvider.notifier).setType(value);
+        }
+      },
     );
   }
 }
 
-class MemberStatusRadioWidget extends WatchingWidget {
+class MemberStatusRadioWidget extends ConsumerWidget {
   const new({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final status = watchValue(
-      (MemberViewModel viewModel) => viewModel.statusCommand,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final status = ref.watch(
+      memberViewModelProvider.select((state) => state.status),
     );
     return FormBuilderRadioGroup<String>(
       decoration: InputDecoration(
@@ -427,26 +428,31 @@ class MemberStatusRadioWidget extends WatchingWidget {
       options: kStatusList
           .map((lang) => FormBuilderFieldOption(value: lang))
           .toList(growable: false),
-      onChanged: (value) => getIt<MemberViewModel>().statusCommand(value),
+      onChanged: (value) {
+        if (value != null) {
+          ref.read(memberViewModelProvider.notifier).setStatus(value);
+        }
+      },
     );
   }
 }
 
-class VehiclesListViewWidget extends WatchingWidget {
-  const new({super.key});
+class VehiclesListViewWidget extends ConsumerWidget {
+  const new({required this.onTapVehicle, super.key});
+
+  final void Function(VehicleModel) onTapVehicle;
 
   @override
-  Widget build(BuildContext context) {
-    final vehicles = watchValue(
-      (MemberViewModel viewModel) => viewModel.vehiclesCommand,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final vehicles = ref.watch(
+      memberViewModelProvider.select((state) => state.vehicles),
     );
     return ListView.builder(
       itemCount: vehicles.length,
       itemBuilder: (context, index) {
         return VehicleListCard(
           vehicle: vehicles[index],
-          onTap: () =>
-              getIt<MemberViewModel>().editVehicleCommand.run(vehicles[index]),
+          onTap: () => onTapVehicle(vehicles[index]),
         );
       },
     );

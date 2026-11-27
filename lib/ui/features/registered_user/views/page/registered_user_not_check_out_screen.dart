@@ -1,56 +1,50 @@
 import 'dart:async';
 
-import 'package:carpark/config/injector.dart';
 import 'package:carpark/domain/models/registered_user_log.dart';
 import 'package:carpark/routing/routes.dart';
 import 'package:carpark/ui/features/registered_user/view_models/registered_user_not_check_out_viewmodel.dart';
 import 'package:carpark/ui/features/registered_user/views/registered_user_not_check_out_header_widget.dart';
 import 'package:carpark/ui/features/registered_user/views/registered_user_not_check_out_row_widget.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-class RegisteredUserNotCheckOutScreen extends StatefulWidget {
+class RegisteredUserNotCheckOutScreen extends ConsumerStatefulWidget {
   const new({super.key});
 
   @override
-  State<RegisteredUserNotCheckOutScreen> createState() =>
+  ConsumerState<RegisteredUserNotCheckOutScreen> createState() =>
       _RegisteredUserNotCheckOutScreenState();
 
   static Widget get page => const RegisteredUserNotCheckOutScreen();
 }
 
 class _RegisteredUserNotCheckOutScreenState
-    extends State<RegisteredUserNotCheckOutScreen> {
-  late final RegisteredUserNotCheckOutViewModel _viewModel;
-
+    extends ConsumerState<RegisteredUserNotCheckOutScreen> {
   @override
   void initState() {
     super.initState();
-    _viewModel = getIt<RegisteredUserNotCheckOutViewModel>();
-    unawaited(_viewModel.getRegisteredUserNotCheckOut());
-  }
-
-  @override
-  void dispose() {
-    _viewModel.dispose();
-    super.dispose();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(
+        ref
+            .read(registeredUserNotCheckOutViewModelProvider.notifier)
+            .getRegisteredUserNotCheckOut(),
+      );
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: _viewModel,
-      builder: (context, _) {
-        if (_viewModel.isLoading) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (_viewModel.errorMessage != null) {
-          return Center(child: Text(_viewModel.errorMessage!));
-        }
-        return RegisteredUserNotCheckOutListWidget(
-          registeredUserLog: _viewModel.registeredUserLogs,
-        );
-      },
+    final state = ref.watch(registeredUserNotCheckOutViewModelProvider);
+
+    if (state.isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (state.errorMessage != null) {
+      return Center(child: Text(state.errorMessage!));
+    }
+    return RegisteredUserNotCheckOutListWidget(
+      registeredUserLog: state.registeredUserLogs,
     );
   }
 }

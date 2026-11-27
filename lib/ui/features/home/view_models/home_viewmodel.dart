@@ -1,18 +1,17 @@
-import 'package:flutter/foundation.dart';
-import 'package:flutter_it/flutter_it.dart';
-import 'package:injectable/injectable.dart';
 import 'package:logging/logging.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-@singleton
-class HomeViewModel extends ChangeNotifier {
-  new() {
-    setTitleCommand = Command.createSyncNoResult((param) {
-      title.value = param;
-      _log.info('setTitleCommand: $param');
-    });
-  }
+part 'home_viewmodel.g.dart';
+
+@Riverpod(keepAlive: true)
+class HomeViewModel extends _$HomeViewModel {
   final _log = Logger('HomeViewModel');
-  final title = ValueNotifier<String>('Car Park');
 
-  late Command<String, void> setTitleCommand;
+  @override
+  String build() => 'Car Park';
+
+  void setTitle(String title) {
+    state = title;
+    _log.info('setTitle: $title');
+  }
 }

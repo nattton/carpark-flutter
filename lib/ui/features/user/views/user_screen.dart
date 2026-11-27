@@ -1,38 +1,37 @@
 import 'dart:async';
 
-import 'package:carpark/config/injector.dart';
 import 'package:carpark/data/models/login_response/user_model.dart';
 import 'package:carpark/domain/models/response_model.dart';
 import 'package:carpark/domain/models/save_user_model.dart';
 import 'package:carpark/ui/features/user/view_models/user_viewmodel.dart';
 import 'package:carpark/ui/features/user/views/user_list_card.dart';
 import 'package:carpark/utils/result.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rflutter_alert/rflutter_alert.dart';
 
-class UserScreen extends StatefulWidget {
+class UserScreen extends ConsumerStatefulWidget {
   const new({super.key});
 
   @override
-  State<UserScreen> createState() => _UserScreenState();
+  ConsumerState<UserScreen> createState() => _UserScreenState();
 }
 
-class _UserScreenState extends State<UserScreen> {
-  late final UserViewModel _viewModel;
+class _UserScreenState extends ConsumerState<UserScreen> {
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    _viewModel = getIt<UserViewModel>();
-    unawaited(_viewModel.loadUsers());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(ref.read(userViewModelProvider.notifier).loadUsers());
+    });
   }
 
   @override
   void dispose() {
-    _viewModel.dispose();
     _usernameController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -40,24 +39,19 @@ class _UserScreenState extends State<UserScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: _viewModel,
-      builder: (context, _) {
-        final userList = _viewModel.userList;
-        return ListView.builder(
-          itemCount: userList.length + 1,
-          itemBuilder: (context, index) {
-            if (index == 0) {
-              return UserListCard(
-                user: const UserModel(id: 0, name: 'Name', role: 'Role'),
-                onTap: () {},
-              );
-            }
-            return UserListCard(
-              user: userList[index - 1],
-              onTap: () => onPressedRow(context, userList[index - 1]),
-            );
-          },
+    final userList = ref.watch(userViewModelProvider);
+    return ListView.builder(
+      itemCount: userList.length + 1,
+      itemBuilder: (context, index) {
+        if (index == 0) {
+          return UserListCard(
+            user: const UserModel(id: 0, name: 'Name', role: 'Role'),
+            onTap: () {},
+          );
+        }
+        return UserListCard(
+          user: userList[index - 1],
+          onTap: () => onPressedRow(context, userList[index - 1]),
         );
       },
     );
@@ -70,7 +64,9 @@ class _UserScreenState extends State<UserScreen> {
       password: _passwordController.text,
       role: user.role,
     );
-    final result = await _viewModel.updateUser(saveUser);
+    final result = await ref
+        .read(userViewModelProvider.notifier)
+        .updateUser(saveUser);
     switch (result) {
       case Ok<ResponseModel>():
         if (!mounted) return;

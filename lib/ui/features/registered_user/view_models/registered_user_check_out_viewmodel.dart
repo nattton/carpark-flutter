@@ -1,38 +1,64 @@
+import 'package:carpark/config/injector.dart';
 import 'package:carpark/data/models/registered_user/registered_user_check_out_request.dart';
 import 'package:carpark/data/repositories/registered_user/registered_user_service_repository.dart';
 import 'package:carpark/domain/models/registered_user_model.dart';
 import 'package:carpark/utils/result.dart';
-import 'package:flutter/foundation.dart';
-import 'package:injectable/injectable.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-@Injectable()
-class RegisteredUserCheckOutViewModel extends ChangeNotifier {
-  new({
-    required RegisteredUserServiceRepository repository,
-  }) : _repository = repository;
+part 'registered_user_check_out_viewmodel.g.dart';
 
-  final RegisteredUserServiceRepository _repository;
+class RegisteredUserCheckOutState {
+  const new({
+    this.isLoading = false,
+    this.errorMessage,
+    this.registeredUser,
+  });
 
-  bool isLoading = false;
-  String? errorMessage;
-  RegisteredUserModel? registeredUser;
+  final bool isLoading;
+  final String? errorMessage;
+  final RegisteredUserModel? registeredUser;
+
+  RegisteredUserCheckOutState copyWith({
+    bool? isLoading,
+    String? errorMessage,
+    bool clearError = false,
+    RegisteredUserModel? registeredUser,
+  }) {
+    return RegisteredUserCheckOutState(
+      isLoading: isLoading ?? this.isLoading,
+      errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      registeredUser: registeredUser ?? this.registeredUser,
+    );
+  }
+}
+
+@riverpod
+class RegisteredUserCheckOutViewModel
+    extends _$RegisteredUserCheckOutViewModel {
+  RegisteredUserServiceRepository get _repository =>
+      getIt<RegisteredUserServiceRepository>();
+
+  @override
+  RegisteredUserCheckOutState build() => const RegisteredUserCheckOutState();
 
   Future<Result<RegisteredUserModel>> checkOut(String generatedId) async {
-    isLoading = true;
-    errorMessage = null;
-    notifyListeners();
+    state = state.copyWith(isLoading: true, clearError: true);
 
     final result = await _repository.checkOutRegisteredUser(
       RegisteredUserCheckOutRequest(generatedId: generatedId),
     );
     switch (result) {
       case Ok<RegisteredUserModel>():
-        registeredUser = result.value;
+        state = state.copyWith(
+          registeredUser: result.value,
+          isLoading: false,
+        );
       case Error<RegisteredUserModel>():
-        errorMessage = result.error.toString();
+        state = state.copyWith(
+          errorMessage: result.error.toString(),
+          isLoading: false,
+        );
     }
-    isLoading = false;
-    notifyListeners();
     return result;
   }
 }

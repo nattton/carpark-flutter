@@ -1,19 +1,17 @@
-import 'package:carpark/config/injector.dart';
 import 'package:carpark/ui/features/auth/login/view_models/login_viewmodel.dart';
-import 'package:flutter_it/flutter_it.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-class LoginPasswordField extends WatchingWidget {
+class LoginPasswordField extends ConsumerWidget {
   const new({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final password = watchValue(
-      (LoginViewModel viewModel) => viewModel.passwordChangedCommand,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final password = ref.watch(
+      loginViewModelProvider.select((state) => state.password),
     );
-
-    final obscurePassword = watchValue(
-      (LoginViewModel viewModel) => viewModel.obscurePasswordChangedCommand,
+    final obscurePassword = ref.watch(
+      loginViewModelProvider.select((state) => state.obscurePassword),
     );
     return TextFormField(
       initialValue: password,
@@ -23,9 +21,7 @@ class LoginPasswordField extends WatchingWidget {
         labelText: 'Password',
         suffixIcon: GestureDetector(
           onTap: () {
-            getIt<LoginViewModel>().obscurePasswordChangedCommand(
-              !getIt<LoginViewModel>().obscurePasswordChangedCommand.value,
-            );
+            ref.read(loginViewModelProvider.notifier).toggleObscurePassword();
           },
           child: const Icon(Icons.lock),
         ),
@@ -33,8 +29,9 @@ class LoginPasswordField extends WatchingWidget {
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
       ),
       onChanged: (value) =>
-          getIt<LoginViewModel>().passwordChangedCommand(value),
-      onFieldSubmitted: (_) => getIt<LoginViewModel>().loginCommand.run(),
+          ref.read(loginViewModelProvider.notifier).setPassword(value),
+      onFieldSubmitted: (_) =>
+          ref.read(loginViewModelProvider.notifier).login(),
     );
   }
 }

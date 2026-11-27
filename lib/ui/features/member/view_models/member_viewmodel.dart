@@ -1,180 +1,193 @@
+import 'package:carpark/config/injector.dart';
 import 'package:carpark/data/repositories/member/member_repository.dart';
 import 'package:carpark/domain/models/member_model.dart';
 import 'package:carpark/domain/models/response_model.dart';
 import 'package:carpark/domain/models/vehicle_model.dart';
 import 'package:carpark/utils/result.dart';
-import 'package:flutter_it/flutter_it.dart';
 import 'package:logging/logging.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-class MemberViewModel extends ChangeNotifier {
-  new({required MemberRepository memberRepository})
-    : _memberRepository = memberRepository;
+part 'member_viewmodel.g.dart';
 
-  final MemberRepository _memberRepository;
+class MemberState {
+  const new({
+    this.memberId = 0,
+    this.name = '',
+    this.telephone = '',
+    this.type = '',
+    this.status = '',
+    this.vehicles = const [],
+    this.vehicleEditing,
+    this.isLoading = false,
+  });
+
+  final int memberId;
+  final String name;
+  final String telephone;
+  final String type;
+  final String status;
+  final List<VehicleModel> vehicles;
+  final VehicleModel? vehicleEditing;
+  final bool isLoading;
+
+  MemberState copyWith({
+    int? memberId,
+    String? name,
+    String? telephone,
+    String? type,
+    String? status,
+    List<VehicleModel>? vehicles,
+    VehicleModel? vehicleEditing,
+    bool clearVehicleEditing = false,
+    bool? isLoading,
+  }) {
+    return MemberState(
+      memberId: memberId ?? this.memberId,
+      name: name ?? this.name,
+      telephone: telephone ?? this.telephone,
+      type: type ?? this.type,
+      status: status ?? this.status,
+      vehicles: vehicles ?? this.vehicles,
+      vehicleEditing: clearVehicleEditing
+          ? null
+          : (vehicleEditing ?? this.vehicleEditing),
+      isLoading: isLoading ?? this.isLoading,
+    );
+  }
+}
+
+@riverpod
+class MemberViewModel extends _$MemberViewModel {
   final _log = Logger('MemberViewModel');
 
-  final Command<int, int> memberIdCommand = Command.createSync<int, int>(
-    initialValue: 0,
-    (newParam) => newParam,
-  );
+  MemberRepository get _memberRepository => getIt<MemberRepository>();
 
-  final Command<String, String> nameCommand =
-      Command.createSync<String, String>(
-        initialValue: '',
-        (newParam) => newParam,
-      );
+  @override
+  MemberState build() => const MemberState();
 
-  final Command<String, String> telephoneCommand =
-      Command.createSync<String, String>(
-        initialValue: '',
-        (newParam) => newParam,
-      );
+  void setName(String value) => state = state.copyWith(name: value);
+  void setTelephone(String value) => state = state.copyWith(telephone: value);
+  void setType(String value) => state = state.copyWith(type: value);
+  void setStatus(String value) => state = state.copyWith(status: value);
 
-  final Command<String, String> typeCommand =
-      Command.createSync<String, String>(
-        initialValue: '',
-        (newParam) => newParam,
-      );
+  void startNewVehicle() {
+    state = state.copyWith(
+      vehicleEditing: VehicleModel(memberId: state.memberId),
+    );
+  }
 
-  final Command<String, String> statusCommand =
-      Command.createSync<String, String>(
-        initialValue: '',
-        (newParam) => newParam,
-      );
+  void startEditVehicle(VehicleModel vehicle) {
+    state = state.copyWith(
+      vehicleEditing: vehicle.copyWith(memberId: state.memberId),
+    );
+  }
 
-  final Command<List<VehicleModel>, List<VehicleModel>> vehiclesCommand =
-      Command.createSync<List<VehicleModel>, List<VehicleModel>>(
-        initialValue: [],
-        (newParam) => newParam,
-      );
+  void updateVehicleEditing(VehicleModel Function(VehicleModel) update) {
+    final current = state.vehicleEditing;
+    if (current != null) {
+      state = state.copyWith(vehicleEditing: update(current));
+    }
+  }
 
-  final vehicleEditing = ValueNotifier<VehicleModel?>(null);
+  Future<Result<MemberModel>> getMember(int id) async {
+    if (id == 0) {
+      return Result.ok(MemberModel.empty());
+    }
+    state = state.copyWith(isLoading: true);
+    final result = await _memberRepository.getMember(id);
+    switch (result) {
+      case Ok<MemberModel>():
+        final member = result.value;
+        state = state.copyWith(
+          memberId: member.id,
+          name: member.name ?? '',
+          telephone: member.telephone ?? '',
+          type: member.type ?? '',
+          status: member.status ?? '',
+          vehicles: member.vehicles ?? [],
+          isLoading: false,
+        );
+      case Error<MemberModel>():
+        _log.warning('Get member failed! ${result.error}');
+        state = state.copyWith(isLoading: false);
+    }
+    return result;
+  }
 
-  late final Command<void, MemberModel> createMemberCommand =
-      Command.createAsyncNoParam<MemberModel>(
-        initialValue: MemberModel.empty(),
-        () async {
-          final result = await _memberRepository.createMember(
-            MemberModel(
-              id: 0,
-              name: nameCommand.value,
-              telephone: telephoneCommand.value,
-              type: typeCommand.value,
-              status: statusCommand.value,
-            ),
-          );
-          switch (result) {
-            case Ok<MemberModel>():
-              return result.value;
-            case Error<MemberModel>():
-              _log.warning('Create member failed! ${result.error}');
-              throw result.error;
-          }
-        },
-      );
+  Future<Result<MemberModel>> reloadMember() => getMember(state.memberId);
 
-  late final Command<int, void> getMemberCommand =
-      Command.createAsyncNoResult<int>((params) async {
-        if (params == 0) {
-          return;
-        }
-        final result = await _memberRepository.getMember(params);
-        switch (result) {
-          case Ok<MemberModel>():
-            memberIdCommand(result.value.id);
-            nameCommand(result.value.name);
-            telephoneCommand(result.value.telephone);
-            typeCommand(result.value.type);
-            statusCommand(result.value.status);
-            vehiclesCommand(result.value.vehicles);
-          case Error<MemberModel>():
-            _log.warning('Get member failed! ${result.error}');
-            throw result.error;
-        }
-      });
+  Future<Result<MemberModel>> createMember() async {
+    final result = await _memberRepository.createMember(
+      MemberModel(
+        id: 0,
+        name: state.name,
+        telephone: state.telephone,
+        type: state.type,
+        status: state.status,
+      ),
+    );
+    if (result is Error<MemberModel>) {
+      _log.warning('Create member failed! ${result.error}');
+    }
+    return result;
+  }
 
-  late final Command<void, void> reloadMemberCommand =
-      Command.createAsyncNoParamNoResult(() async {
-        getMemberCommand.run(memberIdCommand.value);
-      });
+  Future<Result<ResponseModel>> updateMember() async {
+    final result = await _memberRepository.updateMember(
+      MemberModel(
+        id: state.memberId,
+        name: state.name,
+        telephone: state.telephone,
+        type: state.type,
+        status: state.status,
+      ),
+    );
+    if (result is Error<ResponseModel>) {
+      _log.warning('Update member failed! ${result.error}');
+    }
+    return result;
+  }
 
-  late final Command<void, Result<ResponseModel>> updateMemberCommand =
-      Command.createAsyncNoParam<Result<ResponseModel>>(
-        initialValue: const Result.ok(ResponseModel()),
-        () async {
-          final result = await _memberRepository.updateMember(
-            MemberModel(
-              id: memberIdCommand.value,
-              name: nameCommand.value,
-              telephone: telephoneCommand.value,
-              type: typeCommand.value,
-              status: statusCommand.value,
-            ),
-          );
-          if (result is Error<ResponseModel>) {
-            _log.warning('Update member failed! ${result.error}');
-          }
-          return result;
-        },
-      );
+  Future<Result<ResponseModel>> createVehicle() async {
+    final vehicle = state.vehicleEditing;
+    if (vehicle == null) {
+      return Result.error(Exception('vehicle is empty!'));
+    }
 
-  late final Command<void, void> newVehicleCommand =
-      Command.createSyncNoParamNoResult(() {
-        vehicleEditing.value = VehicleModel(memberId: memberIdCommand.value);
-      });
+    final result = await _memberRepository.createVehicle(vehicle);
+    if (result is Error<ResponseModel>) {
+      _log.warning('Create vehicle failed! ${result.error}');
+    } else {
+      state = state.copyWith(clearVehicleEditing: true);
+      await reloadMember();
+    }
+    return result;
+  }
 
-  late final Command<VehicleModel, void> editVehicleCommand =
-      Command.createSyncNoResult<VehicleModel>((params) {
-        vehicleEditing.value = params.copyWith(memberId: memberIdCommand.value);
-      });
+  Future<Result<ResponseModel>> updateVehicle() async {
+    final vehicle = state.vehicleEditing;
+    if (vehicle == null) {
+      return Result.error(Exception('vehicle is empty!'));
+    }
 
-  late final Command<void, Result<ResponseModel>> createVehicleCommand =
-      Command.createAsyncNoParam<Result<ResponseModel>>(
-        initialValue: const Result.ok(ResponseModel()),
-        () async {
-          final vehicle = vehicleEditing.value;
-          if (vehicle == null) {
-            return Result.error(Exception('vehicle is empty!'));
-          }
+    final result = await _memberRepository.updateVehicle(vehicle);
+    if (result is Error<ResponseModel>) {
+      _log.warning('Update vehicle failed! ${result.error}');
+    } else {
+      state = state.copyWith(clearVehicleEditing: true);
+      await reloadMember();
+    }
+    return result;
+  }
 
-          final result = await _memberRepository.createVehicle(vehicle);
-          if (result is Error<ResponseModel>) {
-            _log.warning('Create vehicle failed! ${result.error}');
-          } else {
-            vehicleEditing.value = null;
-          }
-          return result;
-        },
-      )..pipeToCommand(reloadMemberCommand);
-
-  late final Command<void, Result<ResponseModel>> updateVehicleCommand =
-      Command.createAsyncNoParam<Result<ResponseModel>>(
-        initialValue: const Result.ok(ResponseModel()),
-        () async {
-          final vehicle = vehicleEditing.value;
-          if (vehicle == null) {
-            return Result.error(Exception('vehicle is empty!'));
-          }
-
-          final result = await _memberRepository.updateVehicle(vehicle);
-          if (result is Error<ResponseModel>) {
-            _log.warning('Update vehicle failed! ${result.error}');
-          } else {
-            vehicleEditing.value = null;
-          }
-          return result;
-        },
-      )..pipeToCommand(reloadMemberCommand);
-
-  late final Command<int, Result<void>> deleteVehicleCommand =
-      Command.createAsync(initialValue: const Result.ok(null), (
-        vehicleId,
-      ) async {
-        final result = await _memberRepository.deleteVehicle(vehicleId);
-        if (result is Error<void>) {
-          _log.warning('Delete vehicle failed! ${result.error}');
-        }
-        return result;
-      })..pipeToCommand(reloadMemberCommand);
+  Future<Result<void>> deleteVehicle(int vehicleId) async {
+    final result = await _memberRepository.deleteVehicle(vehicleId);
+    if (result is Error<void>) {
+      _log.warning('Delete vehicle failed! ${result.error}');
+    } else {
+      state = state.copyWith(clearVehicleEditing: true);
+      await reloadMember();
+    }
+    return result;
+  }
 }

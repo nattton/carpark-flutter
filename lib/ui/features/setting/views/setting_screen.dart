@@ -1,5 +1,6 @@
+import 'dart:async';
+
 import 'package:carpark/config/constants.dart';
-import 'package:carpark/config/injector.dart';
 import 'package:carpark/domain/models/camera_model.dart';
 import 'package:carpark/ui/features/live_player/view_models/live_player_viewmodel.dart';
 import 'package:carpark/ui/features/setting/view_models/printer_viewmodel.dart';
@@ -7,22 +8,19 @@ import 'package:carpark/ui/features/setting/view_models/setting_viewmodel.dart';
 import 'package:carpark/ui/features/setting/views/camera_list_card.dart';
 import 'package:carpark/utils/result.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter_it/flutter_it.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rflutter_alert/rflutter_alert.dart';
 
-class SettingScreen extends WatchingStatefulWidget {
-  const new({required this.printerViewModel, super.key});
-  final PrinterViewModel printerViewModel;
+class SettingScreen extends ConsumerStatefulWidget {
+  const new({super.key});
 
   @override
-  State<SettingScreen> createState() => _SettingScreenState();
+  ConsumerState<SettingScreen> createState() => _SettingScreenState();
 }
 
-class _SettingScreenState extends State<SettingScreen> {
-  PrinterViewModel get printerViewModel => widget.printerViewModel;
-  late final SettingViewModel _settingViewModel;
+class _SettingScreenState extends ConsumerState<SettingScreen> {
   final _ipAddressController = TextEditingController();
   final _portController = TextEditingController();
   final _usernameController = TextEditingController();
@@ -36,19 +34,24 @@ class _SettingScreenState extends State<SettingScreen> {
   @override
   void initState() {
     super.initState();
-    _settingViewModel = getIt<SettingViewModel>();
-    if (!kIsWeb) {
-      printerViewModel.getPrinterListCommand.run();
-      printerViewModel.getPrinterCommand.run();
-    }
-    getIt<LivePlayerViewmodel>().getCameraCommand.run();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!kIsWeb) {
+        unawaited(
+          ref.read(printerViewModelProvider.notifier).getPrinterList(),
+        );
+        unawaited(ref.read(printerViewModelProvider.notifier).getPrinter());
+      }
+      unawaited(ref.read(livePlayerViewmodelProvider.notifier).getCamera());
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final cameraList = watchValue(
-      (LivePlayerViewmodel viewModel) => viewModel.cameraList,
+    final cameraList = ref.watch(
+      livePlayerViewmodelProvider.select((state) => state.cameraList),
     );
+    final printerState = ref.watch(printerViewModelProvider);
+
     return ListView.builder(
       itemCount: cameraList.length + 2,
       itemBuilder: (context, index) {
@@ -67,37 +70,33 @@ class _SettingScreenState extends State<SettingScreen> {
                     ),
                   ),
                 ),
-                ValueListenableBuilder(
-                  valueListenable: printerViewModel.getPrinterListCommand,
-                  builder: (context, printerList, _) {
-                    return ValueListenableBuilder(
-                      valueListenable: printerViewModel.getPrinterCommand,
-                      builder: (context, printerName, _) {
-                        return DropdownButton<String>(
-                          hint: const Text('Select Printer ...'),
-                          value: printerName,
-                          icon: const Icon(Icons.print),
-                          elevation: 16,
-                          style: const TextStyle(color: Colors.deepPurple),
-                          underline: Container(
-                            height: 2,
-                            color: Colors.deepPurpleAccent,
-                          ),
-                          onChanged: (value) {
-                            printerViewModel.updatePrinterCommand(value);
-                          },
-                          items: printerList.map<DropdownMenuItem<String>>((
-                            value,
-                          ) {
-                            return DropdownMenuItem<String>(
-                              value: value,
-                              child: Text(value),
-                            );
-                          }).toList(),
-                        );
-                      },
-                    );
+                DropdownButton<String>(
+                  hint: const Text('Select Printer ...'),
+                  value: printerState.printerName,
+                  icon: const Icon(Icons.print),
+                  elevation: 16,
+                  style: const TextStyle(color: Colors.deepPurple),
+                  underline: Container(
+                    height: 2,
+                    color: Colors.deepPurpleAccent,
+                  ),
+                  onChanged: (value) {
+                    if (value != null) {
+                      unawaited(
+                        ref
+                            .read(printerViewModelProvider.notifier)
+                            .updatePrinter(value),
+                      );
+                    }
                   },
+                  items: printerState.printerList.map<DropdownMenuItem<String>>(
+                    (value) {
+                      return DropdownMenuItem<String>(
+                        value: value,
+                        child: Text(value),
+                      );
+                    },
+                  ).toList(),
                 ),
               ],
             ),
@@ -127,7 +126,6 @@ class _SettingScreenState extends State<SettingScreen> {
 
   @override
   void dispose() {
-    _settingViewModel.dispose();
     _ipAddressController.dispose();
     _portController.dispose();
     _usernameController.dispose();
@@ -243,7 +241,9 @@ class _SettingScreenState extends State<SettingScreen> {
       password: _passwordController.text,
       path: _pathController.text,
     );
-    final result = await _settingViewModel.updateCamera(cameraUpdate);
+    final result = await ref
+        .read(settingViewModelProvider.notifier)
+        .updateCamera(cameraUpdate);
     switch (result) {
       case Ok<CameraModel>():
         if (!mounted) return;
