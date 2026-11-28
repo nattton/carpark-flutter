@@ -18,6 +18,7 @@ class LogoutViewModel extends _$LogoutViewModel {
   Future<Result<void>> logout() async {
     state = const AsyncLoading();
     final result = await _authRepository.logout();
+    if (!ref.mounted) return result;
     if (result is Error<void>) {
       _log.warning('Logout failed! ${result.error}');
       state = AsyncError(result.error, StackTrace.current);

@@ -56,6 +56,7 @@ class RegisteredUserListViewModel extends _$RegisteredUserListViewModel {
     final result = await _repository.getRegisteredUsers(
       const ListRegisteredUserParam(search: ''),
     );
+    if (!ref.mounted) return result;
     switch (result) {
       case Ok<List<RegisteredUser>>():
         state = state.copyWith(
@@ -83,6 +84,7 @@ class RegisteredUserListViewModel extends _$RegisteredUserListViewModel {
     final result = await _repository.getRegisteredUsers(
       ListRegisteredUserParam(search: searchText),
     );
+    if (!ref.mounted) return result;
     switch (result) {
       case Ok<List<RegisteredUser>>():
         state = state.copyWith(

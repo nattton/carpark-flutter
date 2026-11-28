@@ -17,6 +17,9 @@ analyzer:
     - "**/*.config.dart"
 include: package:very_good_analysis/analysis_options.yaml
 
+plugins:
+  riverpod_lint: ^3.2.0
+
 linter:
   rules:
     public_member_api_docs: false

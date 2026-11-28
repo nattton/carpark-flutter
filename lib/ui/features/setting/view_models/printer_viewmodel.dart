@@ -38,6 +38,7 @@ class PrinterViewModel extends _$PrinterViewModel {
 
   Future<void> getPrinter() async {
     final result = await _printerRepository.printerName;
+    if (!ref.mounted) return;
     if (result == null) {
       _log.warning('Get Printer name failed');
     }
@@ -49,6 +50,7 @@ class PrinterViewModel extends _$PrinterViewModel {
 
   Future<Result<void>> updatePrinter(String printerName) async {
     final result = await _printerRepository.updatePrinter(printerName);
+    if (!ref.mounted) return result;
     if (result is Error<void>) {
       _log.warning('Update Printer name failed! ${result.error}');
     }
@@ -58,6 +60,7 @@ class PrinterViewModel extends _$PrinterViewModel {
 
   Future<void> getPrinterList() async {
     final printers = await _printerRepository.getPrinterList();
+    if (!ref.mounted) return;
     state = state.copyWith(printerList: printers);
   }
 }

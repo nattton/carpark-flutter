@@ -1,7 +1,7 @@
 import 'package:carpark/config/constants.dart';
 import 'package:carpark/domain/models/visitor_model.dart';
+import 'package:carpark/ui/core/loading_overlay.dart';
 import 'package:carpark/ui/features/visitor/view_models/visitor_detail_viewmodel.dart';
-import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -16,11 +16,11 @@ class VisitorDetailScreen extends ConsumerWidget {
 
     ref.listen<AsyncValue<VisitorModel>>(
       visitorDetailViewModelProvider(visitorId),
-      (_, next) async {
+      (_, next) {
         if (next.isLoading) {
-          await EasyLoading.show(status: 'loading...');
+          AppLoading.show(status: 'loading...');
         } else {
-          await EasyLoading.dismiss();
+          AppLoading.dismiss();
         }
       },
     );

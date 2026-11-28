@@ -17,6 +17,7 @@ class UserViewModel extends _$UserViewModel {
 
   Future<Result<List<UserModel>>> loadUsers() async {
     final result = await _userRepository.getUserList();
+    if (!ref.mounted) return result;
     if (result is Ok<List<UserModel>>) {
       state = result.value;
     }
@@ -25,6 +26,7 @@ class UserViewModel extends _$UserViewModel {
 
   Future<Result<ResponseModel>> updateUser(SaveUserModel saveUser) async {
     final result = await _userRepository.updateUser(saveUser);
+    if (!ref.mounted) return result;
     if (result is Ok<ResponseModel>) {
       await loadUsers();
     }

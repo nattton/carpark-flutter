@@ -77,6 +77,7 @@ class LoginViewModel extends _$LoginViewModel {
         username: usernameValue,
         password: passwordValue,
       );
+      if (!ref.mounted) return;
       if (result is Error<void>) {
         _log.warning('Login failed! ${result.error}');
         final error = result.error;
@@ -92,6 +93,7 @@ class LoginViewModel extends _$LoginViewModel {
 
       state = const LoginState(loginStatus: AsyncData(true));
     } on Object catch (error, stackTrace) {
+      if (!ref.mounted) return;
       state = state.copyWith(loginStatus: AsyncError(error, stackTrace));
     }
   }

@@ -5,15 +5,14 @@ import 'package:carpark/domain/models/member_model.dart';
 import 'package:carpark/domain/models/response_model.dart';
 import 'package:carpark/domain/models/vehicle_model.dart';
 import 'package:carpark/routing/routes.dart';
+import 'package:carpark/ui/core/app_radio_group.dart';
 import 'package:carpark/ui/features/member/view_models/member_list_viewmodel.dart';
 import 'package:carpark/ui/features/member/view_models/member_viewmodel.dart';
 import 'package:carpark/ui/features/member/views/vehicle_form_widget.dart';
 import 'package:carpark/ui/features/member/views/vehicle_header_card.dart';
 import 'package:carpark/ui/features/member/views/vehicle_list_card.dart';
 import 'package:carpark/utils/result.dart';
-import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rflutter_alert/rflutter_alert.dart';
@@ -49,7 +48,7 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
 
   @override
   void dispose() {
-    unawaited(_memberListNotifier.getMemberList());
+    unawaited(Future<void>(_memberListNotifier.getMemberList));
     super.dispose();
   }
 
@@ -67,89 +66,89 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('แก้ไขข้อมูลสมาชิก')),
       body: Column(
-        children: [
-          const SizedBox(height: 10),
-          Table(
-            columnWidths: const <int, TableColumnWidth>{
-              0: FlexColumnWidth(),
-              1: FlexColumnWidth(),
-            },
-            defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-            children: const <TableRow>[
-              TableRow(
-                children: <Widget>[
-                  Padding(
-                    padding: EdgeInsets.all(8),
-                    child: MemberNameFieldWidget(),
-                  ),
-                  Padding(
-                    padding: EdgeInsets.all(8),
-                    child: MemberTelephoneFieldWidget(),
-                  ),
-                ],
-              ),
-              TableRow(
+          children: [
+            const SizedBox(height: 10),
+            Table(
+              columnWidths: const <int, TableColumnWidth>{
+                0: FlexColumnWidth(),
+                1: FlexColumnWidth(),
+              },
+              defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+              children: const <TableRow>[
+                TableRow(
+                  children: <Widget>[
+                    Padding(
+                      padding: EdgeInsets.all(8),
+                      child: MemberNameFieldWidget(),
+                    ),
+                    Padding(
+                      padding: EdgeInsets.all(8),
+                      child: MemberTelephoneFieldWidget(),
+                    ),
+                  ],
+                ),
+                TableRow(
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.all(8),
+                      child: MemberTypeRadioWidget(),
+                    ),
+                    Padding(
+                      padding: EdgeInsets.all(8),
+                      child: MemberStatusRadioWidget(),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            if (memberIdState > 0)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
                   Padding(
-                    padding: EdgeInsets.all(8),
-                    child: MemberTypeRadioWidget(),
+                    padding: const EdgeInsets.all(8),
+                    child: Center(
+                      child: ElevatedButton(
+                        onPressed: _onUpdateMember,
+                        child: const Text('บันทึกข้อมูล'),
+                      ),
+                    ),
                   ),
                   Padding(
-                    padding: EdgeInsets.all(8),
-                    child: MemberStatusRadioWidget(),
+                    padding: const EdgeInsets.all(8),
+                    child: Center(
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.green,
+                        ),
+                        onPressed: _onNewVehicle,
+                        child: const Text('สร้างทะเบียนรถ'),
+                      ),
+                    ),
                   ),
                 ],
               ),
-            ],
-          ),
-          if (memberIdState > 0)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Center(
-                    child: ElevatedButton(
-                      onPressed: _onUpdateMember,
-                      child: const Text('บันทึกข้อมูล'),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Center(
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.green,
+            if (memberIdState == 0)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Center(
+                      child: ElevatedButton(
+                        onPressed: _onCreateMember,
+                        child: const Text('สร้างข้อมูลสมาชิก'),
                       ),
-                      onPressed: _onNewVehicle,
-                      child: const Text('สร้างทะเบียนรถ'),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
+            const VehicleHeaderCard(),
+            Expanded(
+              child: VehiclesListViewWidget(onTapVehicle: _onEditVehicle),
             ),
-          if (memberIdState == 0)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Center(
-                    child: ElevatedButton(
-                      onPressed: _onCreateMember,
-                      child: const Text('สร้างข้อมูลสมาชิก'),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          const VehicleHeaderCard(),
-          Expanded(
-            child: VehiclesListViewWidget(onTapVehicle: _onEditVehicle),
-          ),
-        ],
-      ),
+          ],
+        ),
     );
   }
 
@@ -268,9 +267,8 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
     if (!mounted) return;
     switch (result) {
       case Ok<void>():
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('ลบข้อมูลเรียบร้อย')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('ลบข้อมูลเรียบร้อย')));
         context.pop();
       case Error<void>():
         _showDeleteError();
@@ -329,16 +327,44 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
   }
 }
 
-class MemberNameFieldWidget extends ConsumerWidget {
+class MemberNameFieldWidget extends ConsumerStatefulWidget {
   const new({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final name = ref.watch(
-      memberViewModelProvider.select((state) => state.name),
+  ConsumerState<MemberNameFieldWidget> createState() =>
+      _MemberNameFieldWidgetState();
+}
+
+class _MemberNameFieldWidgetState extends ConsumerState<MemberNameFieldWidget> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(
+      text: ref.read(memberViewModelProvider).name,
     );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen<String>(
+      memberViewModelProvider.select((state) => state.name),
+      (_, next) {
+        if (_controller.text != next) {
+          _controller.text = next;
+        }
+      },
+    );
+
     return TextFormField(
-      initialValue: name,
+      controller: _controller,
       autocorrect: false,
       keyboardType: TextInputType.name,
       decoration: InputDecoration(
@@ -354,16 +380,45 @@ class MemberNameFieldWidget extends ConsumerWidget {
   }
 }
 
-class MemberTelephoneFieldWidget extends ConsumerWidget {
+class MemberTelephoneFieldWidget extends ConsumerStatefulWidget {
   const new({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final telephone = ref.watch(
-      memberViewModelProvider.select((state) => state.telephone),
+  ConsumerState<MemberTelephoneFieldWidget> createState() =>
+      _MemberTelephoneFieldWidgetState();
+}
+
+class _MemberTelephoneFieldWidgetState
+    extends ConsumerState<MemberTelephoneFieldWidget> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(
+      text: ref.read(memberViewModelProvider).telephone,
     );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen<String>(
+      memberViewModelProvider.select((state) => state.telephone),
+      (_, next) {
+        if (_controller.text != next) {
+          _controller.text = next;
+        }
+      },
+    );
+
     return TextFormField(
-      initialValue: telephone,
+      controller: _controller,
       autocorrect: false,
       keyboardType: TextInputType.phone,
       decoration: InputDecoration(
@@ -387,17 +442,15 @@ class MemberTypeRadioWidget extends ConsumerWidget {
     final memberType = ref.watch(
       memberViewModelProvider.select((state) => state.type),
     );
-    return FormBuilderRadioGroup<String>(
+    return AppRadioGroup<String>(
       decoration: InputDecoration(
         labelText: 'Type',
         contentPadding: const EdgeInsets.all(20),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
       ),
-      initialValue: memberType,
-      name: 'type',
-      validator: FormBuilderValidators.required<String>(),
+      groupValue: memberType,
       options: kMemberTypeList
-          .map((lang) => FormBuilderFieldOption(value: lang))
+          .map((lang) => AppRadioOption(value: lang))
           .toList(growable: false),
       onChanged: (value) {
         if (value != null) {
@@ -416,17 +469,15 @@ class MemberStatusRadioWidget extends ConsumerWidget {
     final status = ref.watch(
       memberViewModelProvider.select((state) => state.status),
     );
-    return FormBuilderRadioGroup<String>(
+    return AppRadioGroup<String>(
       decoration: InputDecoration(
         labelText: 'Status',
         contentPadding: const EdgeInsets.all(20),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
       ),
-      initialValue: status,
-      name: 'status',
-      validator: FormBuilderValidators.required<String>(),
+      groupValue: status,
       options: kStatusList
-          .map((lang) => FormBuilderFieldOption(value: lang))
+          .map((lang) => AppRadioOption(value: lang))
           .toList(growable: false),
       onChanged: (value) {
         if (value != null) {

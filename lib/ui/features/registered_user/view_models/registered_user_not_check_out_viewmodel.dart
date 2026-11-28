@@ -45,6 +45,7 @@ class RegisteredUserNotCheckOutViewModel
     state = state.copyWith(isLoading: true, clearError: true);
 
     final result = await _repository.getNotCheckOutRegisteredUser();
+    if (!ref.mounted) return result;
     switch (result) {
       case Ok<List<RegisteredUserLog>>():
         state = state.copyWith(

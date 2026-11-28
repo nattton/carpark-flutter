@@ -3,12 +3,11 @@ import 'dart:async';
 import 'package:calendar_date_picker2/calendar_date_picker2.dart';
 import 'package:carpark/config/constants.dart';
 import 'package:carpark/data/models/registered_user/update_registered_user_request.dart';
+import 'package:carpark/ui/core/app_radio_group.dart';
+import 'package:carpark/ui/core/loading_overlay.dart';
 import 'package:carpark/ui/features/registered_user/view_models/registered_user_list_viewmodel.dart';
 import 'package:carpark/ui/features/registered_user/view_models/registered_user_update_viewmodel.dart';
-import 'package:flutter_easyloading/flutter_easyloading.dart';
-import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:material_ui/material_ui.dart';
 
 class RegisteredUserUpdateScreen extends ConsumerStatefulWidget {
@@ -45,7 +44,7 @@ class _RegisteredUserUpdateScreenState
     super.dispose();
   }
 
-  Future<void> _onStateChanged(RegisteredUserUpdateState state) async {
+  void _onStateChanged(RegisteredUserUpdateState state) {
     switch (state.status) {
       case RegisteredUserUpdateStatus.initial:
       case RegisteredUserUpdateStatus.selectingExpiredDate:
@@ -56,7 +55,7 @@ class _RegisteredUserUpdateScreenState
             .toDateString();
       case RegisteredUserUpdateStatus.loading:
       case RegisteredUserUpdateStatus.updating:
-        await EasyLoading.show();
+        AppLoading.show();
       case RegisteredUserUpdateStatus.loadSuccess:
         _idCardController.text = state.registeredUser.idCard;
         _thaiNameController.text = state.registeredUser.thaiName;
@@ -68,9 +67,9 @@ class _RegisteredUserUpdateScreenState
         _typeController.text = state.registeredUser.type;
         _expiredDateController.text = state.registeredUser.expiredDate!
             .toDateString();
-        await EasyLoading.dismiss();
+        AppLoading.dismiss();
       case RegisteredUserUpdateStatus.updateSuccess:
-        await EasyLoading.dismiss();
+        AppLoading.dismiss();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('อัพเดทผู้ใช้งานสำเร็จ')),
@@ -84,7 +83,7 @@ class _RegisteredUserUpdateScreenState
       case RegisteredUserUpdateStatus.loadFailure:
       case RegisteredUserUpdateStatus.updateFailure:
       case RegisteredUserUpdateStatus.failure:
-        await EasyLoading.dismiss();
+        AppLoading.dismiss();
         if (mounted) {
           ScaffoldMessenger.of(
             context,
@@ -97,7 +96,7 @@ class _RegisteredUserUpdateScreenState
   Widget build(BuildContext context) {
     ref.listen<RegisteredUserUpdateState>(
       registeredUserUpdateViewModelProvider,
-      (_, next) => unawaited(_onStateChanged(next)),
+      (_, next) => _onStateChanged(next),
     );
 
     final state = ref.watch(registeredUserUpdateViewModelProvider);
@@ -282,7 +281,7 @@ class _RegisteredUserUpdateScreenState
           Flexible(
             child: Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: FormBuilderRadioGroup(
+              child: AppRadioGroup<String>(
                 decoration: InputDecoration(
                   labelText: 'ประเภท',
                   prefixIcon: const Icon(Icons.group),
@@ -291,13 +290,12 @@ class _RegisteredUserUpdateScreenState
                     borderRadius: BorderRadius.circular(10),
                   ),
                 ),
-                initialValue:
+                groupValue:
                     kRegisteredUserTypeList.any(
                       (type) => type == vm.registeredUser.type,
                     )
                     ? vm.registeredUser.type
                     : 'อื่นๆ',
-                name: 'type',
                 onChanged: (value) {
                   _typeController.text = value ?? '';
                   if (value == 'อื่นๆ') {
@@ -306,9 +304,8 @@ class _RegisteredUserUpdateScreenState
                   notifier.selectType(value ?? '');
                   setState(() {});
                 },
-                validator: FormBuilderValidators.required<String>(),
                 options: kRegisteredUserTypeList
-                    .map((lang) => FormBuilderFieldOption(value: lang))
+                    .map((lang) => AppRadioOption(value: lang))
                     .toList(growable: false),
               ),
             ),

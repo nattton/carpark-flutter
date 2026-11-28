@@ -5,6 +5,8 @@ import 'package:carpark/config/constants.dart';
 import 'package:carpark/domain/models/gate_log_model.dart';
 import 'package:carpark/domain/models/member_model.dart';
 import 'package:carpark/domain/models/visitor_model.dart';
+import 'package:carpark/ui/core/app_radio_group.dart';
+import 'package:carpark/ui/core/loading_overlay.dart';
 import 'package:carpark/ui/features/gateway/view_models/entrance_viewmodel.dart';
 import 'package:carpark/ui/features/gateway/views/entrance_card.dart';
 import 'package:carpark/ui/features/gateway/views/exit_card.dart';
@@ -16,10 +18,7 @@ import 'package:carpark/ui/features/member/view_models/member_list_viewmodel.dar
 import 'package:carpark/ui/features/registered_user_check_in/registered_user_check_in.dart';
 import 'package:carpark/utils/result.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter_easyloading/flutter_easyloading.dart';
-import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
@@ -183,16 +182,18 @@ class _EntranceScreenState extends ConsumerState<EntranceScreen> {
                   child: Center(child: Text('ประเภท', style: kGateStyle)),
                 ),
                 Expanded(
-                  child: FormBuilderRadioGroup(
-                    initialValue: _vehicleType,
-                    name: 'type',
+                  child: AppRadioGroup<String>(
+                    groupValue: _vehicleType,
                     onChanged: (value) {
-                      _vehicleType = value!;
+                      if (value != null) {
+                        setState(() {
+                          _vehicleType = value;
+                        });
+                      }
                     },
-                    validator: FormBuilderValidators.required<String>(),
                     options: kVehicleTypeMap.entries
                         .map(
-                          (e) => FormBuilderFieldOption(
+                          (e) => AppRadioOption(
                             value: e.key,
                             child: Text(e.value),
                           ),
@@ -481,7 +482,7 @@ class _EntranceScreenState extends ConsumerState<EntranceScreen> {
 
   Future<void> readSmartCardFromService() async {
     clearForm();
-    await EasyLoading.show();
+    AppLoading.show();
     _isReadDrivingLicence = false;
     _isReadCard = true;
     final result = await ref
@@ -490,7 +491,7 @@ class _EntranceScreenState extends ConsumerState<EntranceScreen> {
     switch (result) {
       case Error<SmartCardReadResult>():
         alertError(result.error.toString());
-        await EasyLoading.dismiss();
+        AppLoading.dismiss();
       case Ok<SmartCardReadResult>():
         final data = result.value;
         _photoFile = data.photoFile;
@@ -500,7 +501,7 @@ class _EntranceScreenState extends ConsumerState<EntranceScreen> {
         _birthdateController.text = data.card.birthdate;
         _genderController.text = data.card.genderName();
         _addressNameController.text = data.card.address;
-        await EasyLoading.dismiss();
+        AppLoading.dismiss();
         setState(() {});
     }
   }

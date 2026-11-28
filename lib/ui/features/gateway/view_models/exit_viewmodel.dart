@@ -53,6 +53,7 @@ class ExitViewModel extends _$ExitViewModel {
           return Result.error(result.error);
       }
     } else {
+      final livePlayer = ref.read(livePlayerViewmodelProvider.notifier);
       final gateLogOut = ref.read(lastGateViewmodelProvider).gateOut;
       final result = await _visitorRepository.checkoutVisitor(
         CheckoutModel(barcode: barcode, gateLogId: gateLogOut.id),
@@ -60,7 +61,7 @@ class ExitViewModel extends _$ExitViewModel {
       switch (result) {
         case Ok<VisitorModel>():
           final visitor = result.value;
-          await _addImageToVisitor(visitor);
+          await _addImageToVisitor(visitor, livePlayer);
           return Result.ok(ExitVisitorCheckout(visitor));
         case Error<VisitorModel>():
           final error = result.error;
@@ -83,8 +84,10 @@ class ExitViewModel extends _$ExitViewModel {
     }
   }
 
-  Future<void> _addImageToVisitor(VisitorModel visitor) async {
-    final livePlayer = ref.read(livePlayerViewmodelProvider.notifier);
+  Future<void> _addImageToVisitor(
+    VisitorModel visitor,
+    LivePlayerViewmodel livePlayer,
+  ) async {
     final outSideImage = await _tempImage('out_side');
     final exitImage = await _tempImage('exit');
 

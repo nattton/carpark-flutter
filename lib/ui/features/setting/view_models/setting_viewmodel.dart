@@ -15,9 +15,10 @@ class SettingViewModel extends _$SettingViewModel {
   void build() {}
 
   Future<Result<CameraModel>> updateCamera(CameraModel camera) async {
+    final livePlayer = ref.read(livePlayerViewmodelProvider.notifier);
     final result = await _cameraRepository.updateCamera(camera);
     if (result is Ok<CameraModel>) {
-      await ref.read(livePlayerViewmodelProvider.notifier).getCamera();
+      await livePlayer.getCamera();
     }
     return result;
   }

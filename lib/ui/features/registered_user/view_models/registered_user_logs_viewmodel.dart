@@ -49,6 +49,7 @@ class RegisteredUserLogsViewModel extends _$RegisteredUserLogsViewModel {
     state = state.copyWith(isLoading: true, clearError: true);
 
     final result = await _repository.getRegisteredUserLogs(userId);
+    if (!ref.mounted) return result;
     switch (result) {
       case Ok<RegisteredUserLogs>():
         state = state.copyWith(

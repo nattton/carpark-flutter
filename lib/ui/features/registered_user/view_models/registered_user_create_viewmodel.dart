@@ -115,6 +115,7 @@ class RegisteredUserCreateViewModel extends _$RegisteredUserCreateViewModel {
     state = state.copyWith(status: RegisteredUserCreateStatus.reading);
 
     final result = await _idCardRepository.readIdCard();
+    if (!ref.mounted) return result;
     switch (result) {
       case Ok<IDCardEntity>():
         final r = result.value;
@@ -143,6 +144,7 @@ class RegisteredUserCreateViewModel extends _$RegisteredUserCreateViewModel {
     state = state.copyWith(status: RegisteredUserCreateStatus.creating);
 
     final result = await _repository.createRegisteredUser(request);
+    if (!ref.mounted) return result;
     switch (result) {
       case Ok<RegisteredUserModel>():
         final r = result.value;
@@ -178,6 +180,7 @@ class RegisteredUserCreateViewModel extends _$RegisteredUserCreateViewModel {
           state.photoUrl,
           photoFile.path,
         );
+        if (!ref.mounted) return;
         if (downloadResult is Error<void>) {
           state = state.copyWith(
             status: RegisteredUserCreateStatus.savePhotoFailure,
@@ -189,6 +192,7 @@ class RegisteredUserCreateViewModel extends _$RegisteredUserCreateViewModel {
           state.id,
           photoFile,
         );
+        if (!ref.mounted) return;
         switch (uploadResult) {
           case Ok<RegisteredUserModel>():
             state = state.copyWith(
@@ -201,6 +205,7 @@ class RegisteredUserCreateViewModel extends _$RegisteredUserCreateViewModel {
             );
         }
       } on Exception catch (e) {
+        if (!ref.mounted) return;
         state = state.copyWith(
           status: RegisteredUserCreateStatus.savePhotoFailure,
           message: e.toString(),

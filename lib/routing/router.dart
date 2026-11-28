@@ -61,7 +61,7 @@ Future<String?> _redirect(BuildContext context, GoRouterState state) async {
   final loggedIn = await getIt<AuthRepository>().isAuthenticated;
   final loggingIn = state.matchedLocation == Routes.login;
   if (!loggedIn) {
-    return Routes.login;
+    return loggingIn ? null : Routes.login;
   }
 
   if (loggingIn) {

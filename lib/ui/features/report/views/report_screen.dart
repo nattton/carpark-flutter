@@ -3,14 +3,13 @@ import 'dart:io';
 import 'package:calendar_date_picker2/calendar_date_picker2.dart';
 import 'package:carpark/config/constants.dart';
 import 'package:carpark/domain/models/report_traffic_model.dart';
+import 'package:carpark/ui/core/app_radio_group.dart';
 import 'package:carpark/ui/features/report/view_models/report_viewmodel.dart';
 import 'package:carpark/utils/result.dart';
 import 'package:excel/excel.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -71,17 +70,18 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
             ],
           ),
         ),
-        FormBuilderRadioGroup(
-          initialValue: _reportType,
-          name: 'type',
+        AppRadioGroup<String>(
+          groupValue: _reportType,
           onChanged: (value) {
-            _reportType = value!;
+            if (value != null) {
+              setState(() {
+                _reportType = value;
+              });
+            }
           },
-          validator: FormBuilderValidators.required<String>(),
           options: kReportTypeMap.entries
               .map(
-                (e) =>
-                    FormBuilderFieldOption(value: e.key, child: Text(e.value)),
+                (e) => AppRadioOption(value: e.key, child: Text(e.value)),
               )
               .toList(growable: false),
         ),

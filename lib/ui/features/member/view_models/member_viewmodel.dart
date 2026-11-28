@@ -95,6 +95,7 @@ class MemberViewModel extends _$MemberViewModel {
     }
     state = state.copyWith(isLoading: true);
     final result = await _memberRepository.getMember(id);
+    if (!ref.mounted) return result;
     switch (result) {
       case Ok<MemberModel>():
         final member = result.value;
@@ -155,6 +156,7 @@ class MemberViewModel extends _$MemberViewModel {
     }
 
     final result = await _memberRepository.createVehicle(vehicle);
+    if (!ref.mounted) return result;
     if (result is Error<ResponseModel>) {
       _log.warning('Create vehicle failed! ${result.error}');
     } else {
@@ -171,6 +173,7 @@ class MemberViewModel extends _$MemberViewModel {
     }
 
     final result = await _memberRepository.updateVehicle(vehicle);
+    if (!ref.mounted) return result;
     if (result is Error<ResponseModel>) {
       _log.warning('Update vehicle failed! ${result.error}');
     } else {
@@ -182,6 +185,7 @@ class MemberViewModel extends _$MemberViewModel {
 
   Future<Result<void>> deleteVehicle(int vehicleId) async {
     final result = await _memberRepository.deleteVehicle(vehicleId);
+    if (!ref.mounted) return result;
     if (result is Error<void>) {
       _log.warning('Delete vehicle failed! ${result.error}');
     } else {

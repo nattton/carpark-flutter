@@ -59,6 +59,7 @@ class RegisteredUserUpdateViewModel extends _$RegisteredUserUpdateViewModel {
     state = state.copyWith(status: RegisteredUserUpdateStatus.loading);
 
     final result = await _repository.getRegisteredUser(id);
+    if (!ref.mounted) return result;
     switch (result) {
       case Ok<RegisteredUserModel>():
         state = state.copyWith(
@@ -80,6 +81,7 @@ class RegisteredUserUpdateViewModel extends _$RegisteredUserUpdateViewModel {
     state = state.copyWith(status: RegisteredUserUpdateStatus.updating);
 
     final result = await _repository.updateRegisteredUser(request);
+    if (!ref.mounted) return result;
     switch (result) {
       case Ok<RegisteredUserModel>():
         state = state.copyWith(

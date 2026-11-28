@@ -1,9 +1,9 @@
 import 'package:carpark/config/constants.dart';
+import 'package:carpark/ui/core/loading_overlay.dart';
 import 'package:carpark/ui/features/auth/login/view_models/login_viewmodel.dart';
 import 'package:carpark/ui/features/auth/login/views/login_button.dart';
 import 'package:carpark/ui/features/auth/login/views/login_password_field.dart';
 import 'package:carpark/ui/features/auth/login/views/login_username_field.dart';
-import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,11 +14,11 @@ class LoginScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     ref.listen<AsyncValue<bool>>(
       loginViewModelProvider.select((state) => state.loginStatus),
-      (previous, next) async {
+      (previous, next) {
         if (next.isLoading) {
-          await EasyLoading.show();
+          AppLoading.show();
         } else {
-          await EasyLoading.dismiss();
+          AppLoading.dismiss();
         }
 
         if (!context.mounted) return;

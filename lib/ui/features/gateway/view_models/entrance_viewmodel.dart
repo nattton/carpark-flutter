@@ -6,6 +6,7 @@ import 'package:carpark/data/repositories/card_reader/id_card_service_repository
 import 'package:carpark/data/repositories/gate_log/gate_log_repository.dart';
 import 'package:carpark/data/repositories/printer/printer_repository.dart';
 import 'package:carpark/data/repositories/visitor/visitor_repository.dart';
+import 'package:carpark/domain/models/gate_log_model.dart';
 import 'package:carpark/domain/models/id_card_entity.dart';
 import 'package:carpark/domain/models/member_model.dart';
 import 'package:carpark/domain/models/visitor_model.dart';
@@ -68,6 +69,8 @@ class EntranceViewModel extends _$EntranceViewModel {
     required MemberModel selectedMember,
     File? photoFile,
   }) async {
+    final livePlayer = ref.read(livePlayerViewmodelProvider.notifier);
+    final gateLogIn = ref.read(lastGateViewmodelProvider).gateIn;
     final createResult = await _visitorRepository.createVisitor(visitor);
     switch (createResult) {
       case Error<VisitorModel>():
@@ -82,18 +85,21 @@ class EntranceViewModel extends _$EntranceViewModel {
             photoFile,
           );
         }
-        await _addImageToVisitor(createdVisitor);
+        await _addImageToVisitor(createdVisitor, livePlayer);
         final ticketBytes = await _generateTicket(
           createdVisitor,
           selectedMember,
+          gateLogIn,
         );
         await _printerRepository.printBytes(ticketBytes);
         return Result.ok(createdVisitor);
     }
   }
 
-  Future<void> _addImageToVisitor(VisitorModel visitor) async {
-    final livePlayer = ref.read(livePlayerViewmodelProvider.notifier);
+  Future<void> _addImageToVisitor(
+    VisitorModel visitor,
+    LivePlayerViewmodel livePlayer,
+  ) async {
     final cardImage = await _tempImage('card');
     final inSideImage = await _tempImage('in_side');
     final entranceImage = await _tempImage('entrance');
@@ -141,8 +147,8 @@ class EntranceViewModel extends _$EntranceViewModel {
   Future<List<int>> _generateTicket(
     VisitorModel visitor,
     MemberModel? selectedMember,
+    GateLogModel gateLogIn,
   ) async {
-    final gateLogIn = ref.read(lastGateViewmodelProvider).gateIn;
     var bytes = <int>[];
     final profile = await CapabilityProfile.load();
     final generator = Generator(PaperSize.mm80, profile, spaceBetweenRows: 8);

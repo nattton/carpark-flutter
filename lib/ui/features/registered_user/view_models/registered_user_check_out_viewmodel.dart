@@ -47,6 +47,7 @@ class RegisteredUserCheckOutViewModel
     final result = await _repository.checkOutRegisteredUser(
       RegisteredUserCheckOutRequest(generatedId: generatedId),
     );
+    if (!ref.mounted) return result;
     switch (result) {
       case Ok<RegisteredUserModel>():
         state = state.copyWith(
